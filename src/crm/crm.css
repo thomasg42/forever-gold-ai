@@ -29,7 +29,7 @@ body {
   font-family: Inter, system-ui, sans-serif;
   font-size: 16px;
   line-height: 1.5;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 h1, h2, h3 { color: var(--ivory); line-height: 1.2; margin: 0; }
 h1 { font-family: "Playfair Display", Georgia, serif; font-weight: 700; font-size: clamp(1.9rem, 6vw, 3rem); }
@@ -243,7 +243,9 @@ body {
   box-shadow: 0 8px 24px -16px rgba(0,0,0,0.9);
 }
 .brand img { filter: drop-shadow(0 4px 10px rgba(212,165,55,0.35)); }
-.call-now, .btn-gold {
+/* .btn.btn-gold, not only .btn-gold: the .btn rule just below sets a dark background at the same weight and
+   used to win, leaving every gold button (Sign in included) as near-black text on near-black. */
+.call-now, .btn-gold, .btn.btn-gold {
   background: linear-gradient(180deg, var(--gold-300) 0%, var(--gold-500) 55%, var(--gold-600) 100%);
   border: 0; color: #140F02;
   box-shadow: inset 0 1px 0 rgba(255,255,255,0.55), inset 0 -2px 0 rgba(0,0,0,0.18), 0 6px 16px -6px rgba(212,165,55,0.6);
@@ -321,8 +323,9 @@ input:focus, select:focus, textarea:focus { border-color: var(--gold-500); outli
 .next-up h2::before, .team-card h2::before { display: none; }
 
 /* Live: a still dot, never a pulse. This is the working tool. */
-.live { display: inline-flex; align-items: center; gap: 8px; margin-top: 8px; padding: 4px 12px 4px 10px; border-radius: 999px;
-  background: rgba(168,230,184,0.07); border: 1px solid rgba(168,230,184,0.25); color: var(--ok); font-size: 0.85rem; font-weight: 600; }
+.live { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 8px; max-width: 100%; margin-top: 8px; padding: 4px 12px 4px 10px; border-radius: 999px;
+  background: rgba(168,230,184,0.07); border: 1px solid rgba(168,230,184,0.25); color: var(--ok); font-size: 0.85rem; font-weight: 600; overflow-wrap: normal; }
+.live > span:nth-child(2) { white-space: nowrap; }
 .live-dot { width: 9px; height: 9px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #E9FFF0, var(--ok) 55%, #3E8A57);
   box-shadow: 0 0 0 3px rgba(168,230,184,0.15), 0 0 10px rgba(168,230,184,0.55); flex: none; }
 .live-when { color: var(--silver-400); font-weight: 400; }
@@ -462,3 +465,195 @@ input:focus, select:focus, textarea:focus { border-color: var(--gold-500); outli
 .taps-all { margin-top: 10px; }
 .taps-all summary { display: flex; align-items: center; min-height: var(--tap); cursor: pointer; color: var(--gold-300); font-weight: 600; }
 .taps-all .tap-list { margin-top: 8px; }
+
+/* Client theme. Colors come from the signed-in brand pack. The login screen stays Forever Gold. */
+html[data-theme="client"] body {
+  background: var(--theme-bg);
+  color: var(--theme-ink);
+  font-family: var(--theme-body);
+}
+html[data-theme="client"] h1,
+html[data-theme="client"] h2,
+html[data-theme="client"] h3 {
+  color: var(--theme-ink);
+  font-family: var(--theme-display);
+}
+html[data-theme="client"] .panel,
+html[data-theme="client"] .stat,
+html[data-theme="client"] .lead,
+html[data-theme="client"] .rank-card,
+html[data-theme="client"] .site-panel,
+html[data-theme="client"] .ads-panel,
+html[data-theme="client"] .ad-card,
+html[data-theme="client"] .next-up,
+html[data-theme="client"] .next-up.clear {
+  background: var(--theme-card);
+  color: var(--theme-ink);
+  border-color: color-mix(in srgb, var(--theme-ink) 16%, transparent);
+}
+html[data-theme="client"] .next-copy p,
+html[data-theme="client"] .next-copy strong,
+html[data-theme="client"] .note,
+html[data-theme="client"] .fetched,
+html[data-theme="client"] .tap-where,
+html[data-theme="client"] .lead-name {
+  color: var(--theme-ink);
+}
+html[data-theme="client"] a:not(.call-now):not(.btn),
+html[data-theme="client"] .text-btn { color: var(--theme-link, var(--theme-accent)); }
+html[data-theme="client"] .call-now {
+  background: var(--theme-accent);
+  color: var(--theme-accent-text);
+}
+html[data-theme="client"] header {
+  background: var(--theme-card);
+  border-bottom-color: color-mix(in srgb, var(--theme-ink) 16%, transparent);
+}
+html[data-theme="client"] .brand,
+html[data-theme="client"] #brand-name { color: var(--theme-ink); }
+html[data-theme="client"] input,
+html[data-theme="client"] select,
+html[data-theme="client"] textarea {
+  background: var(--theme-bg);
+  color: var(--theme-ink);
+  border-color: color-mix(in srgb, var(--theme-ink) 28%, transparent);
+  box-shadow: none;
+}
+html[data-theme="client"] .btn:not(.btn-gold) {
+  background: var(--theme-bg);
+  color: var(--theme-ink);
+}
+html[data-theme="client"] .btn-gold {
+  background: var(--theme-accent);
+  color: var(--theme-accent-text);
+}
+html[data-theme="client"] header .brand img { max-height: 56px; width: auto; }
+.rank-list, .request-list, .needs-email { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.rank-card h2, .request-card, .tap-name, .lead-name, label, button, input, textarea {
+  /* break-word, not anywhere: anywhere also shrinks the minimum width, which let a flex row squeeze text to one letter a line. */
+  overflow-wrap: break-word;
+  min-width: 0;
+}
+.rank-place, .tap-count, .stat dd { font-variant-numeric: tabular-nums; }
+.file-input, input, textarea, select { font-size: 16px; max-width: 100%; }
+.hero-shot { display: block; width: 100%; max-height: 220px; object-fit: cover; border-radius: 8px; }
+.view-as { padding: 10px 12px; border-radius: 8px; background: var(--black-800); }
+.request-form, .people-panel label, .change-panel label, .ads-ask label { display: grid; gap: 6px; margin-top: 10px; }
+@media (max-width: 420px) {
+  .rank-card, .request-card, .website-card { padding: 12px; }
+  .save-row { display: flex; flex-wrap: wrap; gap: 8px; }
+  .save-row .btn { min-height: var(--tap); min-width: var(--tap); }
+}
+
+
+/* Client theme, second pass: every control that was still Forever Gold dark on a light brand. */
+html[data-theme="client"] .chip {
+  background: var(--theme-card);
+  color: var(--theme-ink);
+  border-color: color-mix(in srgb, var(--theme-ink) 24%, transparent);
+  box-shadow: none;
+}
+html[data-theme="client"] .chip[aria-pressed="true"] {
+  background: var(--theme-accent);
+  border-color: var(--theme-accent);
+  color: var(--theme-accent-text);
+  box-shadow: none;
+}
+html[data-theme="client"] .tap-row,
+html[data-theme="client"] .request-card,
+html[data-theme="client"] .view-as {
+  background: var(--theme-bg);
+  color: var(--theme-ink);
+  border-color: color-mix(in srgb, var(--theme-ink) 14%, transparent);
+  box-shadow: none;
+}
+html[data-theme="client"] .tap-name,
+html[data-theme="client"] .tap-count,
+html[data-theme="client"] .stat dt,
+html[data-theme="client"] .stat dd,
+html[data-theme="client"] label,
+html[data-theme="client"] summary { color: var(--theme-ink); }
+html[data-theme="client"] .tap-row::before { background: var(--theme-accent); color: var(--theme-accent-text); box-shadow: none; }
+html[data-theme="client"] .tap-bar { background: var(--theme-accent); box-shadow: none; }
+html[data-theme="client"] .btn:focus-visible,
+html[data-theme="client"] .chip:focus-visible,
+html[data-theme="client"] a:focus-visible { outline: 3px solid var(--theme-ink); outline-offset: 2px; }
+
+/* New pieces */
+.website-card .save-row, .change-panel .save-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.website-card .hero-shot { margin-bottom: 12px; }
+.my-requests { margin-top: 16px; }
+.request-body { white-space: pre-wrap; }
+.request-top { margin: 0; }
+.request-done summary { min-height: var(--tap); display: flex; align-items: center; cursor: pointer; font-weight: 600; }
+.rank-head { display: flex; align-items: baseline; gap: 12px; min-width: 0; }
+.rank-head h3 { margin: 0; min-width: 0; overflow-wrap: break-word; }
+.rank-place { margin: 0; font-size: 1.6rem; font-weight: 700; min-width: 1.5em; }
+.rank-card.unranked { opacity: 0.85; }
+.rank-rate { font-size: 1.1rem; font-weight: 600; }
+.people-list { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 8px; }
+.person-row { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; min-width: 0; overflow-wrap: break-word; }
+.people-panel select { min-height: var(--tap); }
+/* Messages: the pale alert and OK colors are for the dark theme. On a client theme, ink text and a colored edge. */
+html[data-theme="client"] .message { color: var(--theme-ink); background: var(--theme-card); border-color: #C62828; border-left-width: 6px; }
+html[data-theme="client"] .message.good { border-color: #2E7D32; }
+
+/* Client theme, root fix: remap the Forever Gold palette itself, so every older rule (notes, stat captions,
+   live pill, wait pills, borders, chips, gold rims) follows the brand instead of being chased one by one.
+   --black-950 is only ever text on a gold fill once the page body is themed, so it becomes the button text. */
+html[data-theme="client"] {
+  --black-950: var(--theme-accent-text);
+  --black-900: var(--theme-card);
+  --black-800: var(--theme-bg);
+  --graphite-700: color-mix(in srgb, var(--theme-ink) 20%, var(--theme-card));
+  --silver-200: var(--theme-ink);
+  --silver-400: color-mix(in srgb, var(--theme-ink) 72%, var(--theme-card));
+  --ivory: var(--theme-ink);
+  --gold-300: var(--theme-link);
+  --gold-500: var(--theme-accent);
+  --gold-600: var(--theme-accent);
+  --ok: color-mix(in srgb, #2E7D32 60%, var(--theme-ink));
+  --alert: color-mix(in srgb, #C62828 65%, var(--theme-ink));
+  --surface-1: var(--theme-card);
+  --surface-2: var(--theme-bg);
+  --edge: 0 0 0 0 transparent;
+  --lift: 0 1px 2px rgba(0,0,0,0.10);
+  --lift-gold: 0 0 0 1px color-mix(in srgb, var(--theme-accent) 40%, transparent);
+}
+html[data-theme="client"] .top { background: var(--theme-card); }
+html[data-theme="client"] .ads-panel h2::before,
+html[data-theme="client"] .site-panel h2::before,
+html[data-theme="client"] .panel h2::before,
+html[data-theme="client"] .next-up::before {
+  background: var(--theme-accent);
+  box-shadow: none;
+  transform: none;
+}
+html[data-theme="client"] .next-up.clear::before { background: var(--ok); }
+html[data-theme="client"] .live { background: transparent; border-color: color-mix(in srgb, var(--ok) 45%, transparent); }
+html[data-theme="client"] .live-dot { background: var(--ok); box-shadow: none; }
+html[data-theme="client"] .demo-banner { background: var(--theme-accent); color: var(--theme-accent-text); }
+/* The money figures are gradient text that starts at pale cream: invisible at the top on a light brand. Solid ink. */
+html[data-theme="client"] .stats.money .stat dd { background: none; -webkit-background-clip: border-box; background-clip: border-box; color: var(--theme-ink); }
+/* Wait pills: colored text on a tint fell under 4.5:1 on dark brands. Ink text always reads; the border keeps the color. */
+html[data-theme="client"] .pill.wait.fresh,
+html[data-theme="client"] .pill.wait.warm,
+html[data-theme="client"] .pill.wait.late { color: var(--theme-ink); background: transparent; border-width: 2px; }
+
+/* Phones: the customer's details get the whole first row; Contacted and Call share the row under it.
+   Before this, at 320px the details column got 40px and wrapped one letter per line. */
+@media (max-width: 560px) {
+  .lead-main { flex: 1 1 100%; }
+  .lead-contacted { flex: 1 1 auto; border-left: 0; border-top: 1px solid var(--graphite-700); }
+  .lead-call { border-top: 1px solid var(--graphite-700); }
+}
+/* Smallest phones: a stat tile has about 89px inside at 320px, and "$10,000.00" at 20px needs 91px. Smaller digits,
+   and a money figure never splits across lines. Checked in a 320px frame 2026-11-24. */
+@media (max-width: 380px) {
+  .stat dd { font-size: 1.05rem; }
+  .stats.money .stat dd { white-space: nowrap; }
+}
+/* .note carries 24px of padding for page-level notes. Inside these cards it only spaced the rows apart. */
+.person-row .note, .request-card .note, .rank-card .note, .my-requests .note,
+.change-panel .note, .ads-ask .note, .website-card .note { padding-block: 0; }
+.person-row { padding-block: 6px; border-bottom: 1px solid var(--graphite-700); }

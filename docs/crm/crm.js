@@ -23,16 +23,16 @@ class ApiError extends Error {
   }
 }
 
-async function call(path, { method = 'GET', body, token } = {}) {
+async function call(path, { method = 'GET', body, token, form } = {}) {
   let response;
   try {
     response = await fetch(`${API_BASE}${path}`, {
       method,
       headers: {
-        ...(body ? { 'Content-Type': 'application/json' } : {}),
+        ...(body && !form ? { 'Content-Type': 'application/json' } : {}),
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
-      body: body ? JSON.stringify(body) : undefined,
+      body: form || (body ? JSON.stringify(body) : undefined),
     });
   } catch {
     throw new ApiError(0, 'offline', 'Could not reach the CRM. Check your connection and try again.');
@@ -49,7 +49,14 @@ async function call(path, { method = 'GET', body, token } = {}) {
 
 const liveApi = {
   businesses: () => call('/api/businesses'),
-  login: (business, pin, remember) => call('/api/login', { method: 'POST', body: { business, pin, remember } }),
+  login: (email, password, remember) => call('/api/login', { method: 'POST', body: { email, password, remember } }),
+  password: (payload, token) => call('/api/password', { method: 'POST', body: payload, token }),
+  me: (token, as) => call(`/api/me${as ? `?as=${encodeURIComponent(as)}` : ''}`, { token }),
+  rank: (token) => call('/api/rank', { token }),
+  requests: (token, business) => call(`/api/requests${business ? `?business=${encodeURIComponent(business)}` : ''}`, { token }),
+  sendRequest: (token, form) => call('/api/requests', { method: 'POST', token, form }),
+  requestStatus: (payload, token) => call('/api/requests/status', { method: 'POST', body: payload, token }),
+  person: (payload, token) => call('/api/people', { method: 'POST', body: payload, token }),
   leads: (business, token) => call(`/api/leads?business=${encodeURIComponent(business)}`, { token }),
   overview: (token) => call('/api/overview', { token }),
   update: (payload, token) => call('/api/leads/update', { method: 'POST', body: payload, token }),
@@ -114,6 +121,7 @@ function clearSession() {
   }
 }
 function signOut() {
+  clearTheme();
   clearSession();
   state.cache = {};
   state.siteCache = {};
@@ -121,6 +129,8 @@ function signOut() {
   state.drafts = {};
   state.teamData = null;
   state.prints = {};
+  state.brands = {};
+  state.brand = null;
   go('#/');
 }
 
@@ -142,11 +152,86 @@ function h(tag, props = {}, ...children) {
   return el;
 }
 
-function setBrand(name) {
+function setBrand(name, themed) {
   const slot = document.getElementById('brand-name');
-  const label = name ? `Forever Gold CRM / ${name}` : 'Forever Gold CRM';
+  const label = themed ? (name || 'Your CRM') : (name ? `Forever Gold CRM / ${name}` : 'Forever Gold CRM');
   if (slot) slot.textContent = label;
   document.title = label;
+}
+
+const THEME_VARS = ['--theme-bg', '--theme-card', '--theme-ink', '--theme-accent', '--theme-accent-text', '--theme-link', '--theme-display', '--theme-body'];
+
+function clearTheme() {
+  const root = document.documentElement;
+  root.removeAttribute('data-theme');
+  for (const name of THEME_VARS) root.style.removeProperty(name);
+  const mark = document.querySelector('header .brand img');
+  if (mark) mark.hidden = false;
+  if (mark && mark.dataset.forever) {
+    mark.src = mark.dataset.forever;
+    mark.alt = '';
+    mark.classList.remove('brand-logo-client');
+  }
+  const call = document.querySelector('header .call-now');
+  if (call) {
+    call.hidden = false;
+    call.href = 'tel:+14066986693';
+    call.setAttribute('aria-label', 'Call Forever Gold AI at (406) 698-6693');
+    call.replaceChildren(document.createTextNode('Call Now'), (() => {
+      const number = document.createElement('span');
+      number.className = 'call-number';
+      number.textContent = ' (406) 698-6693';
+      return number;
+    })());
+  }
+  setBrand('');
+}
+
+function applyTheme(brand) {
+  if (!brand) {
+    clearTheme();
+    setBrand('');
+    return;
+  }
+  const root = document.documentElement;
+  root.dataset.theme = 'client';
+  root.style.setProperty('--theme-bg', brand.bg || '#ffffff');
+  root.style.setProperty('--theme-card', brand.card || '#ffffff');
+  root.style.setProperty('--theme-ink', brand.ink || '#1a1a1a');
+  root.style.setProperty('--theme-accent', brand.accent || '#1a1a1a');
+  root.style.setProperty('--theme-accent-text', brand.accentText || '#ffffff');
+  root.style.setProperty('--theme-link', brand.link || brand.accent || '#1a1a1a');
+  root.style.setProperty('--theme-display', brand.display || 'Georgia, serif');
+  root.style.setProperty('--theme-body', brand.body || 'Inter, system-ui, sans-serif');
+  setBrand(brand.name, true);
+  const mark = document.querySelector('header .brand img');
+  if (mark) {
+    if (!mark.dataset.forever) mark.dataset.forever = mark.getAttribute('src') || '';
+    if (brand.logo) {
+      mark.src = brand.logo;
+      mark.alt = brand.name || '';
+      mark.classList.add('brand-logo-client');
+      mark.hidden = false;
+    } else {
+      mark.hidden = true; // No logo on their site: their name alone, never another company's mark.
+    }
+  }
+  const call = document.querySelector('header .call-now');
+  if (call) {
+    if (brand.tel) {
+      call.hidden = false;
+      call.href = `tel:${brand.tel}`;
+      call.setAttribute('aria-label', `Call ${brand.name} at ${brand.phone}`);
+      call.replaceChildren(document.createTextNode('Call Now'), (() => {
+        const number = document.createElement('span');
+        number.className = 'call-number';
+        number.textContent = ` ${brand.phone}`;
+        return number;
+      })());
+    } else {
+      call.hidden = true;
+    }
+  }
 }
 const appEl = () => document.getElementById('app');
 function show(...nodes) {
@@ -217,6 +302,10 @@ function errorBox(error, retry) {
 
 // A session expired or the PIN changed: back to the sign-in for that business.
 function handleSignedOut(error, slug) {
+  if (error.status === 403 && error.code === 'set_password') {
+    go('#/password');
+    return true;
+  }
   if (error.status !== 401) return false;
   clearSession();
   go(`#/sign-in/${encodeURIComponent(slug)}`);
@@ -231,88 +320,11 @@ async function loadBusinesses() {
   return state.businesses;
 }
 
-// ---------- Picker ----------
-const JOURNEY = [
-  ['Inquiry', 'A customer reaches out from your ad or website.'],
-  ['Reached', 'You talked to them, or you tried and logged it.'],
-  ['Booked', 'They are on your schedule.'],
-  ['Finished', 'The job is done.'],
-  ['Paid', 'The money is in, and you can see what the ads really brought back.'],
-];
-
-function lightUpJourney(root) {
-  const steps = [...root.querySelectorAll('.step')];
-  const calm = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (calm || typeof window.IntersectionObserver !== 'function') {
-    steps.forEach((step) => step.classList.add('on'));
-    return;
-  }
-  const watcher = new window.IntersectionObserver((entries) => {
-    for (const entry of entries) {
-      if (entry.isIntersecting) {
-        entry.target.classList.add('on');
-        watcher.unobserve(entry.target);
-      }
-    }
-  }, { rootMargin: '0px 0px -20% 0px' });
-  steps.forEach((step) => watcher.observe(step));
-}
-
-async function renderPicker(ticket) {
-  setBrand('');
-  const session = getSession();
-  const list = h('ul', { class: 'picker', 'aria-label': 'Businesses' }, h('li', { class: 'note' }, 'Loading businesses...'));
-  const journey = h('section', { class: 'journey wrap', 'aria-labelledby': 'journey-title' },
-    h('h2', { id: 'journey-title' }, 'What you see inside'),
-    h('p', {}, 'One place to follow every customer, from the first message to the money.'),
-    h('ol', { class: 'steps' }, JOURNEY.map(([title, text]) => h('li', { class: 'step' }, h('h3', {}, title), h('p', {}, text)))));
-  const teamHref = session?.isTeam ? '#/team' : `#/sign-in/${encodeURIComponent(state.teamSlug)}`;
-  show(
-    h('section', { class: 'hero wrap' },
-      h('h1', {}, 'Forever Gold CRM'),
-      h('p', {}, 'Tap your business. Enter your PIN. See your website and your customers.')),
-    h('section', { class: 'wrap', 'aria-label': 'Choose your business' }, list,
-      h('p', { class: 'team-link' }, h('a', { href: teamHref }, 'Forever Gold team sign-in'))),
-    journey,
-  );
-  lightUpJourney(journey);
-  try {
-    const businesses = await loadBusinesses();
-    if (ticket !== state.ticket) return;
-    list.replaceChildren(...businesses.map((business) => {
-      const signedIn = session && (session.isTeam || session.slug === business.slug);
-      return h('li', {}, h('a', {
-        class: 'pick',
-        href: signedIn ? `#/b/${encodeURIComponent(business.slug)}` : `#/sign-in/${encodeURIComponent(business.slug)}`,
-      }, h('span', {}, business.name), h('span', { 'aria-hidden': 'true' }, '>')));
-    }));
-  } catch (error) {
-    if (ticket !== state.ticket) return;
-    list.replaceChildren(h('li', { class: 'message', role: 'alert' }, `${error.message} You can call ${HELP_PHONE}.`));
-  }
-}
-
 // ---------- Sign in ----------
-async function renderSignIn(slug, ticket) {
-  let name = 'Forever Gold team';
-  try {
-    const businesses = await loadBusinesses();
-    if (ticket !== state.ticket) return;
-    if (slug !== state.teamSlug) {
-      const business = businesses.find((item) => item.slug === slug);
-      if (!business) {
-        go('#/');
-        return;
-      }
-      name = business.name;
-    }
-    setBrand(slug === state.teamSlug ? '' : name);
-  } catch (error) {
-    if (ticket === state.ticket) show(errorBox(error, route));
-    return;
-  }
+function loginFields() {
   const message = h('p', { class: 'message', role: 'alert' });
-  const pin = h('input', { id: 'pin', name: 'pin', type: 'password', inputmode: 'numeric', autocomplete: 'current-password', required: true, maxlength: 64 });
+  const email = h('input', { id: 'email', name: 'email', type: 'email', autocomplete: 'username', required: true, maxlength: 80 });
+  const password = h('input', { id: 'password', name: 'password', type: 'password', autocomplete: 'current-password', required: true, maxlength: 64 });
   const remember = h('input', { id: 'remember', type: 'checkbox', checked: true });
   const submit = h('button', { class: 'btn btn-gold', type: 'submit' }, 'Sign in');
   const form = h('form', {
@@ -320,43 +332,157 @@ async function renderSignIn(slug, ticket) {
     onSubmit: async (event) => {
       event.preventDefault();
       message.textContent = '';
-      if (!pin.value) {
-        message.textContent = 'Enter your PIN.';
-        pin.focus();
+      if (!email.value.trim() || !password.value) {
+        message.textContent = 'Enter your email and password.';
+        (email.value.trim() ? password : email).focus();
         return;
       }
       submit.disabled = true;
       submit.textContent = 'Checking...';
       try {
         const keep = remember.checked !== false;
-        const result = await api().login(slug, pin.value, keep);
-        saveSession({ token: result.token, slug: result.slug, isTeam: result.isTeam, expiresAt: result.expiresAt }, keep);
+        const result = await api().login(email.value.trim(), password.value, keep);
+        saveSession({
+          token: result.token,
+          slug: result.slug,
+          isTeam: result.isTeam,
+          mustSetPassword: Boolean(result.mustSetPassword),
+          expiresAt: result.expiresAt,
+        }, keep);
         state.cache = {};
         state.siteCache = {};
         state.adsCache = {};
         state.drafts = {};
         state.teamData = null;
         state.prints = {};
-        if (!result.isTeam) requestSite(slug, result.token, state.siteRange);
-        go(result.isTeam ? '#/team' : `#/b/${encodeURIComponent(slug)}`);
+        state.brands = {};
+        state.brand = null;
+        if (result.mustSetPassword) {
+          go('#/password');
+          return;
+        }
+        go(result.isTeam ? '#/team' : `#/b/${encodeURIComponent(result.slug)}`);
       } catch (error) {
         message.textContent = error.message;
-        pin.value = '';
+        password.value = '';
         submit.disabled = false;
         submit.textContent = 'Sign in';
-        pin.focus();
+        password.focus();
       }
     },
   },
-  h('label', { for: 'pin' }, 'PIN', pin),
+  h('label', { for: 'email' }, 'Email', email),
+  h('label', { for: 'password' }, 'Password', password),
   h('label', { class: 'check', for: 'remember' }, remember, 'Keep me signed in on this device'),
   submit);
+  return { form, message };
+}
+
+function renderLogin() {
+  clearTheme();
+  const session = getSession();
+  if (session?.mustSetPassword) {
+    go('#/password');
+    return;
+  }
+  if (session?.isTeam) {
+    go('#/team');
+    return;
+  }
+  if (session?.slug) {
+    go(`#/b/${encodeURIComponent(session.slug)}`);
+    return;
+  }
+  const { form, message } = loginFields();
   show(h('section', { class: 'signin wrap' },
-    h('a', { class: 'crumb', href: '#/' }, 'All businesses'),
-    h('h1', {}, name),
+    h('h1', {}, 'Sign in'),
+    h('p', {}, 'Use your email and password.'),
     message,
     form,
-    h('p', { class: 'note' }, `Forgot your PIN? Call ${HELP_PHONE}.`)));
+    h('p', { class: 'note' }, `Forgot your password? Call ${HELP_PHONE}.`)));
+}
+
+function renderSetPassword() {
+  const session = getSession();
+  if (!session) {
+    go('#/');
+    return;
+  }
+  const message = h('p', { class: 'message', role: 'alert' });
+  const password = h('input', { id: 'new-password', name: 'password', type: 'password', autocomplete: 'new-password', required: true, maxlength: 64 });
+  const confirm = h('input', { id: 'confirm-password', name: 'confirm', type: 'password', autocomplete: 'new-password', required: true, maxlength: 64 });
+  const submit = h('button', { class: 'btn btn-gold', type: 'submit' }, 'Save password');
+  const remember = Boolean(readStore('localStorage'));
+  const finish = (result) => {
+    saveSession({
+      token: result.token,
+      slug: result.slug,
+      isTeam: result.isTeam,
+      mustSetPassword: false,
+      expiresAt: result.expiresAt,
+    }, remember);
+    go(result.isTeam ? '#/team' : `#/b/${encodeURIComponent(result.slug)}`);
+  };
+  const keep = h('button', {
+    class: 'btn',
+    type: 'button',
+    onClick: async (event) => {
+      message.textContent = '';
+      event.currentTarget.disabled = true;
+      try {
+        finish(await api().password({ keep: true, remember }, session.token));
+      } catch (error) {
+        message.textContent = error.message;
+        event.currentTarget.disabled = false;
+      }
+    },
+  }, 'Keep the password I was given');
+  const form = h('form', {
+    novalidate: true,
+    onSubmit: async (event) => {
+      event.preventDefault();
+      message.textContent = '';
+      if (!password.value || password.value !== confirm.value) {
+        message.textContent = password.value ? 'Those passwords did not match.' : 'Enter a password.';
+        password.focus();
+        return;
+      }
+      submit.disabled = true;
+      try {
+        finish(await api().password({ password: password.value, confirm: confirm.value, remember }, session.token));
+      } catch (error) {
+        message.textContent = error.message;
+        submit.disabled = false;
+      }
+    },
+  },
+  h('label', { for: 'new-password' }, 'Password', password),
+  h('label', { for: 'confirm-password' }, 'Type it again', confirm),
+  h('p', { class: 'note' }, 'Any password works, even a short one. Or keep the one you were given.'),
+  h('div', { class: 'save-row' }, submit, keep));
+  show(h('section', { class: 'signin wrap' },
+    h('h1', {}, 'Create your password'),
+    message,
+    form));
+}
+
+// One /api/me per business per visit. Painted before the records load, so there is no Forever Gold flash.
+async function ensureBrand(slug) {
+  const session = getSession();
+  if (!session || typeof api().me !== 'function') return null;
+  state.brands = state.brands || {};
+  if (!(slug in state.brands)) {
+    try {
+      const me = await api().me(session.token, session.isTeam ? slug : '');
+      state.brands[slug] = me?.brand || null;
+    } catch {
+      return state.brand || null; // A failed brand read never blocks the records.
+    }
+  }
+  state.brand = state.brands[slug];
+  if (state.brand) applyTheme(state.brand);
+  else clearTheme();
+  return state.brand;
 }
 
 // ---------- Dashboard ----------
@@ -738,6 +864,21 @@ function tapRow(tap, most) {
   return row;
 }
 
+function tapName(tap) {
+  if (!tap) return '';
+  return tap.kind === 'outbound' ? `${tap.spot || 'Link'} (${tap.label})` : (tap.label || 'Link');
+}
+
+function biggestLines(board) {
+  const taps = Array.isArray(board.taps) ? board.taps : [];
+  if (!taps.length) return null;
+  const top = taps[0];
+  const aside = taps.find((tap) => tap !== top && tap.kind !== 'call' && !/submit/i.test(tap.label || '') && !/call now/i.test(tap.label || ''));
+  return h('div', { class: 'biggest' },
+    h('p', {}, `Biggest tap: ${tapName(top)} (${count(top.hits)})`),
+    aside && h('p', {}, `Most tapped besides Call Now and Submit: ${tapName(aside)} (${count(aside.hits)})`));
+}
+
 function tapList(board) {
   const taps = Array.isArray(board.taps) ? board.taps : [];
   if (!taps.length) return h('p', { class: 'note' }, 'No taps in this range.');
@@ -764,6 +905,7 @@ function siteBoard(board) {
       statBox('Started a form', count(board.formStarts), 'Filled in, then left without submit'),
       statBox('Hit submit', count(board.forms), 'The tap. It still has to reach the owner.'),
       statBox('Call button', count(board.calls), 'A tap. This does not show whether the owner answered.')),
+    biggestLines(board),
     // Before the every-button counter, emails, texts and outside links were never counted: Unknown, not zero.
     h('dl', { class: 'stats taps-more' },
       statBox('Email taps', full ? count(board.emails || 0) : null, 'Opens their email app'),
@@ -841,6 +983,225 @@ function websiteLine(site) {
   return `Last 7 days: ${count(site.people)} people, ${count(site.formStarts)} started a form, ${count(site.forms)} submitted, ${count(site.calls)} call taps.`;
 }
 
+const siteLabel = (url) => String(url || '').replace(/^https?:\/\//, '').replace(/\/$/, '');
+
+function websiteCard(brand) {
+  if (!brand) return null;
+  const jump = (id) => () => {
+    const target = document.getElementById(id);
+    if (target && typeof target.scrollIntoView === 'function') target.scrollIntoView({ block: 'start' });
+    if (target && typeof target.focus === 'function') target.focus();
+  };
+  return h('section', { class: 'panel website-card', 'aria-labelledby': 'site-card-title' },
+    brand.hero ? h('img', { class: 'hero-shot', src: brand.hero, alt: '', loading: 'lazy' }) : null,
+    h('h2', { id: 'site-card-title' }, siteLabel(brand.website) || 'Your website link'),
+    brand.slogan ? h('p', {}, brand.slogan) : null,
+    h('div', { class: 'save-row' },
+      brand.website ? h('a', { class: 'btn btn-gold', href: brand.website, target: '_blank', rel: 'noopener' }, `Open ${siteLabel(brand.website)}`) : null,
+      h('button', { class: 'btn', type: 'button', onClick: jump('change-title') }, 'Ask for a change'),
+      h('button', { class: 'btn', type: 'button', onClick: jump('ads-ask-title') }, 'Ads')));
+}
+
+// Mirrors the Worker's limits so a big video is refused before a long upload, not after it.
+const IMAGE_MAX = 25 * 1024 * 1024;
+const VIDEO_MAX = 95 * 1024 * 1024;
+const FILE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/heic', 'image/heif', 'video/mp4', 'video/quicktime', 'video/webm'];
+function fileProblem(list) {
+  const files = [...(list || [])];
+  if (files.length > 5) return 'Send up to 5 files at a time.';
+  let total = 0;
+  for (const file of files) {
+    const type = String(file.type || '').toLowerCase();
+    total += file.size || 0;
+    if (!FILE_TYPES.includes(type)) return `${file.name} is not a photo or video this can take (JPEG, PNG, WEBP, GIF, HEIC, MP4, MOV, WEBM).`;
+    if (type.startsWith('video/') && file.size > VIDEO_MAX) return `${file.name} is over 95 MB. Put a link to it in the message instead.`;
+    if (type.startsWith('image/') && file.size > IMAGE_MAX) return `${file.name} is over 25 MB.`;
+  }
+  if (total > VIDEO_MAX) return 'Those files are over 95 MB together. Send fewer at once, or put a link in the message.';
+  return '';
+}
+
+// The client reads their request's status from their side; the team reads it as a work queue.
+const STATUS_WORDS = { new: 'Sent', seen: 'Forever Gold has seen it', done: 'Done' };
+const TEAM_STATUS = { new: 'New', seen: 'Seen', done: 'Done' };
+const dateOnly = (iso) => {
+  const ms = Date.parse(iso || '');
+  return Number.isFinite(ms) ? new Date(ms).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '';
+};
+
+function myRequests(list) {
+  const rows = (list?.requests || []).filter((item) => item.kind === 'change').slice(0, 6);
+  if (!rows.length) return null;
+  return h('div', { class: 'my-requests' },
+    h('h3', {}, 'What you have asked for'),
+    h('ul', { class: 'request-list' }, rows.map((item) => h('li', { class: 'request-card' },
+      h('p', { class: 'note' }, `${dateOnly(item.createdAt)} · ${STATUS_WORDS[item.status] || item.status}`),
+      h('p', {}, item.body),
+      (item.files || []).length ? h('p', { class: 'note' }, `${item.files.length} file${item.files.length === 1 ? '' : 's'} attached`) : null))));
+}
+
+function fileInput() {
+  return h('input', { class: 'file-input', type: 'file', name: 'file', accept: 'image/*,video/mp4,video/quicktime,video/webm', multiple: true });
+}
+
+// When file storage is off, the picker goes away and the page says how to share files instead.
+function uploadsOff(fileLabel) {
+  if (!fileLabel || fileLabel.dataset.off) return;
+  fileLabel.dataset.off = '1';
+  fileLabel.hidden = true;
+  fileLabel.after(h('p', { class: 'note' }, 'Photo and video uploads are coming soon. For now, paste a link to them in your message.'));
+}
+
+function changePanel(slug, token, brand) {
+  if (typeof api().requests !== 'function' || typeof api().sendRequest !== 'function') return null;
+  const message = h('p', { class: 'message', role: 'status' });
+  const counter = h('p', { class: 'note', id: 'change-left' }, 'Checking how many changes are left...');
+  const text = h('textarea', { id: 'change-body', name: 'body', rows: 5, maxlength: 4000 });
+  const files = fileInput();
+  const submit = h('button', { class: 'btn btn-gold', type: 'submit' }, 'Send this change');
+  const history = h('div', {});
+  const fileLabel = h('label', { for: 'change-files' }, 'Photos or videos (optional)', files);
+  const showCount = (result) => {
+    if (result && result.uploads === false) uploadsOff(fileLabel);
+    counter.textContent = result?.message || '';
+    const full = result && result.left === 0;
+    submit.disabled = Boolean(full);
+    text.disabled = Boolean(full);
+    files.disabled = Boolean(full);
+    history.replaceChildren(...[myRequests(result)].filter(Boolean));
+  };
+  const form = h('form', {
+    class: 'request-form',
+    onSubmit: async (event) => {
+      event.preventDefault();
+      message.className = 'message';
+      message.textContent = '';
+      if (!text.value.trim()) {
+        message.textContent = 'Write what you want changed.';
+        text.focus();
+        return;
+      }
+      const problem = fileProblem(files.files);
+      if (problem) {
+        message.textContent = problem;
+        return;
+      }
+      const body = new FormData();
+      body.set('kind', 'change');
+      body.set('body', text.value.trim());
+      body.set('business', slug);
+      for (const file of files.files || []) body.append('file', file);
+      submit.disabled = true;
+      submit.textContent = files.files?.length ? 'Uploading...' : 'Sending...';
+      try {
+        const result = await api().sendRequest(token, body);
+        text.value = '';
+        files.value = '';
+        message.className = 'message good';
+        message.textContent = 'Sent. Forever Gold has it.';
+        submit.disabled = false;
+        showCount(result);
+      } catch (error) {
+        message.className = 'message';
+        message.textContent = error.message;
+        submit.disabled = false;
+      }
+      submit.textContent = 'Send this change';
+    },
+  },
+  brand?.website ? h('p', {}, 'Your site: ', h('a', { href: brand.website, target: '_blank', rel: 'noopener' }, siteLabel(brand.website))) : null,
+  h('label', { for: 'change-body' }, 'Anything you want changed', text),
+  fileLabel,
+  counter,
+  submit,
+  message);
+  files.id = 'change-files';
+  api().requests(token, slug).then(showCount).catch(() => {
+    counter.textContent = '';
+  });
+  return h('section', { class: 'panel change-panel', 'aria-labelledby': 'change-title' },
+    h('h2', { id: 'change-title', tabindex: '-1' }, 'What would you like to change?'),
+    h('p', { class: 'note' }, 'Three changes a month. Forever Gold reads every one.'),
+    form,
+    history);
+}
+
+function adsAsk(slug, token, brand) {
+  if (typeof api().sendRequest !== 'function') return null;
+  const message = h('p', { class: 'message', role: 'status' });
+  const about = h('textarea', { id: 'ads-about', name: 'about', rows: 4, maxlength: 4000 }, brand?.slogan || '');
+  const budget = h('input', { id: 'ads-budget', type: 'text', maxlength: 80, autocomplete: 'off' });
+  const phone = h('input', { id: 'ads-phone', type: 'tel', maxlength: 20, autocomplete: 'tel' });
+  const files = fileInput();
+  const box = h('div', { hidden: true });
+  const current = h('p', { class: 'note' });
+  const adsFileLabel = h('label', { for: 'ads-files' }, 'Photos or videos of your work (optional)', files);
+  const sendBtn = h('button', { class: 'btn btn-gold', type: 'button', onClick: () => send('yes') }, 'Send this');
+  const showAnswer = (list) => {
+    if (list && list.uploads === false) uploadsOff(adsFileLabel);
+    const open = (list?.requests || []).find((item) => item.kind === 'ads' && item.status !== 'done');
+    if (!open) return;
+    current.textContent = open.answer === 'no'
+      ? `You said not now on ${dateOnly(open.createdAt)}. You can change that any time.`
+      : `You asked for ads on ${dateOnly(open.createdAt)}. ${STATUS_WORDS[open.status] || ''}.`;
+  };
+  if (typeof api().requests === 'function') api().requests(token, slug).then(showAnswer).catch(() => null);
+  const send = async (answer) => {
+    message.className = 'message';
+    message.textContent = '';
+    const text = answer === 'no'
+      ? 'Not now'
+      : [about.value.trim(), budget.value.trim() && `Budget in their words: ${budget.value.trim()}`, phone.value.trim() && `Phone: ${phone.value.trim()}`].filter(Boolean).join('\n');
+    if (answer === 'yes' && !about.value.trim()) {
+      message.textContent = 'Write what the ads should be about.';
+      about.focus();
+      return;
+    }
+    const problem = answer === 'yes' ? fileProblem(files.files) : '';
+    if (problem) {
+      message.textContent = problem;
+      return;
+    }
+    sendBtn.disabled = true;
+    const body = new FormData();
+    body.set('kind', 'ads');
+    body.set('answer', answer);
+    body.set('body', text);
+    body.set('business', slug);
+    if (answer === 'yes') for (const file of files.files || []) body.append('file', file);
+    try {
+      const result = await api().sendRequest(token, body);
+      message.className = 'message good';
+      message.textContent = answer === 'yes' ? 'Sent. No ad runs and nothing is spent until you and Forever Gold agree on it.' : 'Saved. You can change this later.';
+      if (answer === 'yes') {
+        box.hidden = true;
+        files.value = '';
+      }
+      showAnswer(result);
+    } catch (error) {
+      message.className = 'message';
+      message.textContent = error.message;
+    }
+    sendBtn.disabled = false;
+  };
+  box.append(
+    h('label', { for: 'ads-about' }, 'What should the ads be about?', about),
+    h('label', { for: 'ads-budget' }, 'What monthly budget do you have in mind?', budget),
+    h('label', { for: 'ads-phone' }, 'Best phone to reach you', phone),
+    adsFileLabel,
+    sendBtn,
+  );
+  files.id = 'ads-files';
+  return h('section', { class: 'panel ads-ask', 'aria-labelledby': 'ads-ask-title' },
+    h('h2', { id: 'ads-ask-title', tabindex: '-1' }, 'Would you like to run ads?'),
+    current,
+    h('div', { class: 'save-row' },
+      h('button', { class: 'btn btn-gold', type: 'button', onClick: () => { box.hidden = false; } }, 'Yes, I want ads'),
+      h('button', { class: 'btn', type: 'button', onClick: () => send('no') }, 'Not now')),
+    box,
+    message);
+}
+
 function dashboardView(slug, data) {
   const session = getSession();
   const listArea = h('div', { 'aria-live': 'polite' });
@@ -889,6 +1250,7 @@ function dashboardView(slug, data) {
           route();
         },
       }, 'Refresh'),
+      h('a', { class: 'text-btn', href: '#/password' }, 'Password'),
       h('button', { class: 'text-btn', type: 'button', onClick: signOut }, 'Sign out')));
 
   const customers = h('section', { class: 'panel customers-panel', 'aria-labelledby': 'customers-title' },
@@ -925,10 +1287,14 @@ function dashboardView(slug, data) {
   // then the ads, then the customer list.
   const page = h('div', { class: 'page wrap' },
     head,
+    session?.isTeam && h('p', { class: 'view-as' }, `You are viewing as ${data.business.name}`),
     callNext(slug, data),
+    state.brand && websiteCard(state.brand),
     session && sitePanel(slug, session.token),
     session && adsPanel(slug, session.token, refreshList),
-    customers);
+    customers,
+    session && changePanel(slug, session.token, state.brand),
+    session && adsAsk(slug, session.token, state.brand));
   refreshList();
   return page;
 }
@@ -972,6 +1338,7 @@ async function loadBusinessData(slug, ticket) {
     return null;
   }
   const siteJob = requestSite(slug, session.token, state.siteRange).catch(() => null);
+  await ensureBrand(slug);
   const siteReady = Promise.race([
     siteJob,
     new Promise((resolve) => {
@@ -1000,7 +1367,7 @@ async function loadBusinessData(slug, ticket) {
 async function renderBusiness(slug, ticket) {
   const data = await loadBusinessData(slug, ticket);
   if (!data || ticket !== state.ticket) return;
-  setBrand(data.business.name);
+  if (!state.brand) setBrand(data.business.name);
   show(data.connected ? dashboardView(slug, data) : notConnectedView(data));
 }
 
@@ -1165,7 +1532,7 @@ function leadView(slug, data, lead) {
 async function renderLead(slug, key, ticket) {
   const data = await loadBusinessData(slug, ticket);
   if (!data || ticket !== state.ticket) return;
-  setBrand(data.business.name);
+  if (!state.brand) setBrand(data.business.name);
   const lead = data.leads.find((item) => item.key === key);
   if (!lead) {
     show(h('div', { class: 'page wrap' },
@@ -1181,7 +1548,7 @@ async function renderLead(slug, key, ticket) {
 async function renderAdd(slug, ticket) {
   const data = await loadBusinessData(slug, ticket);
   if (!data || ticket !== state.ticket) return;
-  setBrand(data.business.name);
+  if (!state.brand) setBrand(data.business.name);
   if (!data.connected) {
     show(notConnectedView(data));
     return;
@@ -1275,6 +1642,10 @@ function miniStats(summary) {
 const SETUP_STEPS = [
   ['records', 'Customer records', 'Connected', 'Not connected'],
   ['pinSet', 'Client PIN', 'Set', 'Not set'],
+  ['emailLogin', 'Email login', 'Set', 'Not set'],
+  ['passwordChanged', 'Password changed', 'Changed', 'Still temporary'],
+  ['brandPack', 'Brand pack', 'Ready', 'Missing'],
+  ['pixel', 'Website pixel', 'Connected', 'Not connected'],
   ['website', 'Website on the CRM', 'Listed', 'Not listed'],
   ['websiteSeen', 'Website tracker', 'Counting', 'No visit yet'],
   ['adAccount', 'Meta ad account', 'Added', 'Not added'],
@@ -1321,6 +1692,148 @@ function attentionOrder(businesses) {
     .map(({ business }) => business);
 }
 
+const known = (value) => (value === null || value === undefined ? 'Unknown' : count(value));
+
+function rankCard(row) {
+  const ranked = row.status === 'ranked' && row.per100 !== null && row.per100 !== undefined;
+  return h('li', { class: `rank-card panel${ranked ? '' : ' unranked'}` },
+    h('div', { class: 'rank-head' },
+      h('p', { class: 'rank-place', 'aria-label': ranked ? `Rank ${row.rank}` : 'Unranked' }, ranked ? String(row.rank) : '-'),
+      h('h3', {}, row.name)),
+    h('p', { class: 'rank-rate' }, ranked ? `${row.per100} per 100 visitors` : 'Unranked'),
+    h('p', { class: 'note' }, ranked
+      ? `All time: ${row.allTimePer100 === null || row.allTimePer100 === undefined ? 'Unknown' : `${row.allTimePer100} per 100`}`
+      : (row.viewers === 0 ? 'Tracker is on, no visitors in 30 days.' : 'No tracker data yet.')),
+    h('p', {}, `Visitors ${known(row.viewers)} · Submits ${known(row.submits)} · Call Now ${known(row.calls)}`),
+    row.thin && h('p', { class: 'note' }, 'Thin: under 30 visitors, so this can swing a lot.'),
+    row.biggest && h('p', {}, `Most tapped: ${row.biggest.label} (${count(row.biggest.hits)})`),
+    row.aside && h('p', {}, `Most tapped besides Call Now and Submit: ${row.aside.label} (${count(row.aside.hits)})`),
+    h('a', { href: `#/b/${encodeURIComponent(row.slug)}` }, 'Open their CRM'));
+}
+
+function rankBoard(board) {
+  if (!board) return null;
+  const rows = [...(board.ranked || []), ...(board.unranked || [])].sort((a, b) => {
+    if (a.status === 'ranked' && b.status !== 'ranked') return -1;
+    if (b.status === 'ranked' && a.status !== 'ranked') return 1;
+    if (a.status === 'ranked' && b.status === 'ranked') return (a.rank || 0) - (b.rank || 0);
+    return String(a.name || '').localeCompare(String(b.name || ''));
+  });
+  return h('section', { class: 'panel rank-board', 'aria-labelledby': 'rank-title' },
+    h('h2', { id: 'rank-title' }, 'Website rank'),
+    h('p', { class: 'note' }, 'Best = (form submits + Call Now taps) per visitor, last 30 days. Only you see this.'),
+    rows.length
+      ? h('ol', { class: 'rank-list' }, rows.map(rankCard))
+      : h('p', { class: 'note' }, 'No sites to rank yet.'),
+    (board.needsEmail || []).length ? h('h3', {}, 'Needs an email') : null,
+    (board.needsEmail || []).length ? h('ul', { class: 'needs-email' }, board.needsEmail.map((person) => h('li', {},
+      h('strong', {}, person.name),
+      person.business ? ` (${person.business})` : '',
+      h('span', {}, ` ${person.detail}`)))) : null);
+}
+
+async function downloadFile(file, note) {
+  try {
+    const session = getSession();
+    const response = await fetch(`${API_BASE}/api/requests/file?id=${encodeURIComponent(file.id)}`, {
+      headers: { Authorization: `Bearer ${session.token}` },
+    });
+    if (!response.ok) throw new Error('not ok');
+    const url = URL.createObjectURL(await response.blob());
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = file.name;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  } catch {
+    note.textContent = `${file.name} did not download. Try again.`;
+  }
+}
+
+function requestInbox(list) {
+  if (!list) return null;
+  const rows = list.requests || [];
+  const open = rows.filter((item) => item.status !== 'done');
+  const done = rows.filter((item) => item.status === 'done');
+  const card = (item) => {
+    const note = h('p', { class: 'message', role: 'status' });
+    const setStatus = (status) => async (event) => {
+      event.currentTarget.disabled = true;
+      try {
+        await api().requestStatus({ id: item.id, status }, getSession().token);
+        route();
+      } catch (error) {
+        note.textContent = error.message;
+        event.currentTarget.disabled = false;
+      }
+    };
+    const what = item.kind === 'ads' ? `Ads: ${item.answer === 'no' ? 'not now' : 'yes'}` : 'Website change';
+    const mail = item.emailStatus === 'sent' ? 'Emailed you' : (item.emailStatus === 'not_needed' ? 'No email needed' : 'Email not sent');
+    return h('li', { class: 'request-card panel' },
+      h('p', { class: 'request-top' }, h('strong', {}, item.businessName || item.business), ` · ${what}`),
+      h('p', { class: 'note' }, [dateOnly(item.createdAt), item.email, mail, TEAM_STATUS[item.status] || item.status].filter(Boolean).join(' · ')),
+      h('p', { class: 'request-body' }, item.body),
+      item.website ? h('p', {}, h('a', { href: item.website, target: '_blank', rel: 'noopener' }, siteLabel(item.website))) : null,
+      ...(item.files || []).map((file) => h('p', {}, h('button', {
+        class: 'text-btn',
+        type: 'button',
+        onClick: () => downloadFile(file, note),
+      }, `Download ${file.name}`))),
+      typeof api().requestStatus === 'function' && item.status !== 'done' && h('div', { class: 'save-row' },
+        item.status === 'new' && h('button', { class: 'btn', type: 'button', onClick: setStatus('seen') }, 'Mark seen'),
+        h('button', { class: 'btn', type: 'button', onClick: setStatus('done') }, 'Mark done')),
+      note);
+  };
+  return h('section', { class: 'panel request-inbox', 'aria-labelledby': 'inbox-title' },
+    h('h2', { id: 'inbox-title' }, `Requests${open.length ? ` (${open.length} open)` : ''}`),
+    open.length ? h('ul', { class: 'request-list' }, open.map(card)) : h('p', { class: 'note' }, 'Nothing open.'),
+    done.length ? h('details', { class: 'request-done' },
+      h('summary', {}, `Done (${done.length})`),
+      h('ul', { class: 'request-list' }, done.slice(0, 30).map(card))) : null);
+}
+
+function peoplePanel(board, businesses) {
+  if (typeof api().person !== 'function') return null;
+  const message = h('p', { class: 'message', role: 'status' });
+  const email = h('input', { id: 'person-email', type: 'email', maxlength: 80, autocomplete: 'off' });
+  const business = h('select', { id: 'person-business' },
+    h('option', { value: '' }, 'Pick a business'),
+    ...(businesses || []).map((item) => h('option', { value: item.slug }, item.name)));
+  const password = h('input', { id: 'person-password', type: 'text', maxlength: 64, autocomplete: 'off', spellcheck: 'false' });
+  const names = new Map((businesses || []).map((item) => [item.slug, item.name]));
+  const send = async (payload, done) => {
+    message.className = 'message';
+    message.textContent = '';
+    try {
+      await api().person(payload, getSession().token);
+      message.className = 'message good';
+      message.textContent = done;
+      setTimeout(() => route(), 800);
+    } catch (error) {
+      message.textContent = error.message;
+    }
+  };
+  const people = (board?.people || []).map((person) => h('li', { class: 'person-row' },
+    h('span', {}, h('strong', {}, person.email), ` · ${person.role === 'team' ? 'Forever Gold' : (names.get(person.business) || person.business)}`),
+    h('span', { class: 'note' }, `${person.mustSetPassword ? 'Starting password' : 'Own password'}${person.disabled ? ' · Turned off' : ''}`),
+    person.role !== 'team' && h('button', {
+      class: 'text-btn',
+      type: 'button',
+      onClick: () => send({ action: person.disabled ? 'enable' : 'disable', email: person.email }, person.disabled ? 'Turned back on.' : 'Turned off. They are signed out now.'),
+    }, person.disabled ? 'Turn on' : 'Turn off')));
+  return h('section', { class: 'panel people-panel', 'aria-labelledby': 'people-title' },
+    h('h2', { id: 'people-title' }, 'People'),
+    people.length ? h('ul', { class: 'people-list' }, people) : h('p', { class: 'note' }, 'No email logins yet.'),
+    h('h3', {}, 'Add a person or reset a password'),
+    h('label', { for: 'person-email' }, 'Their email', email),
+    h('label', { for: 'person-business' }, 'Business', business),
+    h('label', { for: 'person-password' }, 'Starting password', password),
+    h('div', { class: 'save-row' },
+      h('button', { class: 'btn btn-gold', type: 'button', onClick: () => send({ action: 'add', email: email.value.trim(), business: business.value, role: 'owner', password: password.value }, 'Added. They sign in with that password, then keep it or pick a new one.') }, 'Add person'),
+      h('button', { class: 'btn', type: 'button', onClick: () => send({ action: 'reset', email: email.value.trim(), password: password.value }, 'Reset. They sign in with that password next time.') }, 'Reset password')),
+    message);
+}
+
 function teamView(data) {
   return h('div', { class: 'page wrap' },
     h('div', { class: 'page-head' },
@@ -1331,6 +1844,9 @@ function teamView(data) {
       h('div', { class: 'page-tools' },
         h('button', { class: 'btn', type: 'button', onClick: () => route() }, 'Refresh'),
         h('button', { class: 'text-btn', type: 'button', onClick: signOut }, 'Sign out'))),
+    requestInbox(state.inbox),
+    rankBoard(state.rank),
+    peoplePanel(state.rank, data.businesses),
     h('section', { class: 'owner-board', 'aria-label': 'Every business together' }, ownerTotals(data.businesses)),
     h('ul', { class: 'team-grid' }, attentionOrder(data.businesses).map(teamCard)));
 }
@@ -1344,8 +1860,15 @@ async function renderTeam(ticket) {
   setBrand('');
   show(h('p', { class: 'wrap note' }, 'Loading all businesses...'));
   try {
-    const data = await api().overview(session.token);
+    const [data, rank, inbox] = await Promise.all([
+      api().overview(session.token),
+      typeof api().rank === 'function' ? api().rank(session.token).catch(() => null) : null,
+      typeof api().requests === 'function' ? api().requests(session.token).catch(() => null) : null,
+    ]);
     if (ticket !== state.ticket) return;
+    state.rank = rank;
+    state.inbox = inbox;
+    clearTheme();
     for (const business of data.businesses) requestSite(business.slug, session.token, '7d').catch(() => null);
     state.teamData = data;
     state.prints.team = printOf(data.businesses);
@@ -1457,12 +1980,13 @@ export async function route() {
   state.ticket += 1;
   const ticket = state.ticket;
   const parts = currentParts();
-  if (parts[0] === 'sign-in' && parts[1]) return renderSignIn(parts[1], ticket);
+  if (parts[0] === 'password') return renderSetPassword();
+  if (parts[0] === 'sign-in') return renderLogin();
   if (parts[0] === 'team') return renderTeam(ticket);
   if (parts[0] === 'b' && parts[1] && parts[2] === 'lead' && parts[3]) return renderLead(parts[1], parts[3], ticket);
   if (parts[0] === 'b' && parts[1] && parts[2] === 'add') return renderAdd(parts[1], ticket);
   if (parts[0] === 'b' && parts[1]) return renderBusiness(parts[1], ticket);
-  return renderPicker(ticket);
+  return renderLogin();
 }
 
 if (window.CRM_DEMO) {
