@@ -210,6 +210,9 @@ export function businessSchema(ctx) {
     slogan: SITE.motto,
     founder: { '@type': 'Person', name: SITE.founder },
     areaServed: [
+      { '@type': 'City', name: 'Bozeman, MT' },
+      { '@type': 'City', name: 'Belgrade, MT' },
+      { '@type': 'City', name: 'Livingston, MT' },
       { '@type': 'State', name: 'Montana' },
       { '@type': 'Country', name: 'US' },
     ],

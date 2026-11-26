@@ -224,7 +224,7 @@ test('schema stays inside confirmed fields', () => {
       assert.equal(node.telephone, '+1-406-698-6693');
       assert.equal(node.slogan, SITE.motto);
       assert.equal(node.founder.name, 'Thomas Gutierrez');
-      assert.deepEqual(node.areaServed.map((item) => item.name), ['Montana', 'US']);
+      assert.deepEqual(node.areaServed.map((item) => item.name), ['Bozeman, MT', 'Belgrade, MT', 'Livingston, MT', 'Montana', 'US']);
       assert.equal(node.address.addressLocality, 'Bozeman');
       assert.equal(node.address.addressRegion, 'MT');
       assert.equal(node.address.addressCountry, 'US');
@@ -267,7 +267,8 @@ test('hero gem, footer, and claims gate', () => {
     assert.doesNotMatch(text, /\b(really|very|actually|basically|best|guarantee|guaranteed|reviews?|ratings?|testimonials?|certified|top-rated)\b/i, file);
     assert.doesNotMatch(text, /24\/7|never miss|error-free|zero errors|no contracts|cancel anytime|#1|100%/i, file);
     assert.doesNotMatch(text, /[—–]/, file);
-    assert.doesNotMatch(text, /\$/, file);
+    // Only Thomas-approved prices may appear (2026-11-25): $500 websites, $100 off offer.
+    assert.doesNotMatch(text.replace(/\$(500|100)\b/g, ''), /\$/, file);
     const parens = text.replace(/\(406\)/g, '');
     assert.doesNotMatch(parens, /\(/, file);
     const phones = text.match(/\+?\d[\d\s().-]{8,}\d/g) || [];

@@ -4,7 +4,7 @@ export const FAQS = [
   { q: 'Can I change it later?', a: 'Yes. It is adjustable. Change a script, a time, or a rule any time you grow.' },
   { q: 'Will it sound like a robot?', a: 'It uses your greeting and your answers. You approve the words it speaks.' },
   { q: 'Will it replace my staff?', a: 'It takes repeat work off the day. Your people stay on the work that needs a person.' },
-  { q: 'How much does it cost?', a: 'Every build is scoped to your business. The audit is free, and Thomas talks price with you personally.' },
+  { q: 'How much does it cost?', a: 'Websites are $500. Every other build is scoped to your business, and Thomas talks price with you personally. The audit is free.' },
   { q: 'How long does it take?', a: 'Your plan includes a timeline.' },
   { q: 'Do you work outside Montana?', a: 'Yes. Built in Montana. Working with businesses anywhere.' },
   { q: 'What tools do you use?', a: 'Google Workspace, Google Calendar, Gmail, Twilio, ElevenLabs, n8n, Cloudflare, and GitHub.' },

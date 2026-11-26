@@ -361,3 +361,7 @@ form[data-lead] a, form[data-lead] .text-link { color: var(--gold-800); }
   .brain-frame img { transform: none !important; opacity: 1 !important; }
   .brain-feeds li { opacity: 1 !important; }
 }
+
+/* Home hero offer (2026-11-25) */
+.hero-offer { margin-top: 1rem; padding: 0.75rem 1rem; border: 1px solid var(--gold-300); border-radius: 10px; max-width: 36rem; line-height: 1.45; }
+.hero-offer strong { color: var(--gold-300); }

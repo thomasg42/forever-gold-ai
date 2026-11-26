@@ -71,6 +71,7 @@ export function homeHero(ctx) {
           ${bookLink(ctx)}
         </p>
         <p class="reassure">Free audit. Real answers. No pressure.</p>
+        ${SITE.offer ? `<p class="hero-offer" data-offer><strong>This month:</strong> ${esc(SITE.offer)} <a class="text-link" href="${ctx.tel}">Call to claim your spot</a></p>` : ''}
       </div>
       <div class="hero-gem">
         ${gemSvg()}

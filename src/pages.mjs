@@ -735,7 +735,7 @@ const TITLES = {
 };
 
 const DESCRIPTIONS = {
-  home: 'AI consultant Thomas Gutierrez puts your invoices, receipts, leads and calls on one system that remembers your business. Bozeman, Montana, working anywhere.',
+  home: 'AI consultant in Bozeman, MT. Thomas Gutierrez puts your invoices, receipts, leads and calls on one system that remembers your business.',
   brain: 'Every receipt, invoice, photo and note from your phone and computers, in one place that grows with your business. Ready for tax season or any day.',
   consulting: 'AI consulting for the back office only you know about. Thomas maps the work, cleans it up, and builds one system that grows with your business.',
   systems: 'Eight AI systems for calls, follow-up, websites, booking, invoices, documents, crew apps, and operations. See which stage each one fits.',
@@ -761,7 +761,7 @@ const DESCRIPTIONS = {
 };
 
 export const PAGES = [
-  { slug: '', title: 'AI Consultant for Small Business | Forever Gold AI', description: DESCRIPTIONS.home, body: home, bodyClass: 'page-home', schema: (ctx) => [businessSchema(ctx), webSiteSchema(ctx)] },
+  { slug: '', title: 'AI Consultant in Bozeman, MT | Forever Gold AI', description: DESCRIPTIONS.home, body: home, bodyClass: 'page-home', schema: (ctx) => [businessSchema(ctx), webSiteSchema(ctx)] },
   { slug: 'consulting', title: 'AI Consulting for Your Back Office | Forever Gold AI', description: DESCRIPTIONS.consulting, body: consultingPage, schema: (ctx) => [consultingSchema(ctx), faqSchema(CONSULT_FAQS), breadcrumbSchema(ctx, [{ path: '', name: 'Home' }, { path: 'consulting', name: 'AI consulting' }])] },
   { slug: 'your-own-brain', title: 'Your Own Business Brain | Forever Gold AI', description: DESCRIPTIONS.brain, body: brainPage, bodyClass: 'page-brain', schema: (ctx) => [brainSchema(ctx), breadcrumbSchema(ctx, [{ path: '', name: 'Home' }, { path: 'your-own-brain', name: 'Your own brain' }])] },
   { slug: 'systems', title: 'Eight AI Systems for Business | Forever Gold AI', description: DESCRIPTIONS.systems, body: systemsHub, schema: (ctx) => [breadcrumbSchema(ctx, [{ path: '', name: 'Home' }, { path: 'systems', name: 'Systems' }])] },
