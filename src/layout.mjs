@@ -144,6 +144,8 @@ function footer(ctx) {
   const pages = [
     ['', 'Home'],
     ['consulting', 'Consulting'],
+    ['ai-consultant-bozeman', 'AI consultant in Bozeman'],
+    ['ai-montana', 'AI for Montana businesses'],
     ['your-own-brain', 'Your own brain'],
     ['systems', 'Systems'],
     ['stages', 'Stages'],

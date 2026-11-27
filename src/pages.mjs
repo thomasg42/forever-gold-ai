@@ -712,6 +712,63 @@ function missing(ctx) {
 </div></section>`;
 }
 
+function localPage(ctx, { slug, crumb, kicker, h1, lead, places, why }) {
+  const who = ctx.SITE.audiences.map((name) => `<li>${esc(name)}</li>`).join('');
+  const towns = places.map((name) => `<li>${esc(name)}</li>`).join('');
+  return `${crumbs(ctx, [{ path: '', name: 'Home' }, { path: slug, name: crumb }])}
+<header class="page-intro wrap">
+  <p class="kicker">${esc(kicker)}</p>
+  <h1>${esc(h1)}</h1>
+  <p class="lead">${esc(lead)}</p>
+  ${actionRow(ctx)}
+  <p class="reassure">Free audit. Real answers. No pressure.</p>
+</header>
+<section class="section section-ivory"><div class="wrap prose reveal">
+  <h2>${esc(why.title)}</h2>
+  ${why.paras.map((t) => `<p>${esc(t)}</p>`).join('')}
+</div></section>
+<section class="section" data-covers><div class="wrap">
+  <p class="kicker">What AI consulting covers</p>
+  <h2>Seven piles of work. One system.</h2>
+  ${coversGrid({ full: true })}
+  <p><a class="text-link" href="${ctx.link('consulting')}">How AI consulting works</a></p>
+</div></section>
+<section class="section section-ivory"><div class="wrap">
+  <h2>Where Thomas works</h2>
+  <p class="lead">In person across the area below. Anywhere else in the country by phone and video.</p>
+  <ul class="chip-list">${towns}</ul>
+</div></section>
+<section class="section"><div class="wrap">
+  <h2>Who it is for</h2>
+  <ul class="chip-list chip-dark">${who}</ul>
+</div></section>
+<section class="section section-ivory"><div class="wrap prose">${guide(ctx)}</div></section>
+${ctaBand(ctx, { title: 'Sit down with an AI consultant. Free.', href: ctx.link('free-audit'), lead: 'Call now, or request the free audit.' })}`;
+}
+
+const LOCAL = {
+  'ai-consultant-bozeman': {
+    slug: 'ai-consultant-bozeman', crumb: 'AI consultant in Bozeman', kicker: 'Bozeman, Montana',
+    h1: 'AI consultant in Bozeman, MT.',
+    lead: 'Thomas Gutierrez is a Bozeman AI consultant. He sits down with local owners, maps the calls, leads, quotes, invoices and receipts, and builds one AI system that remembers the business.',
+    places: ['Bozeman', 'Belgrade', 'Livingston', 'Big Sky', 'Manhattan', 'Three Forks', 'Gallatin Valley'],
+    why: { title: 'AI help from someone in town', paras: [
+      'Most AI advice is a video or a sales call from somewhere else. Thomas lives in Bozeman and can sit at your counter, in your shop or in your truck and see how the work moves.',
+      'He starts with a free audit, names the first three systems worth building, and builds them around the tools you already use.',
+    ] },
+  },
+  'ai-montana': {
+    slug: 'ai-montana', crumb: 'AI for Montana businesses', kicker: 'Montana',
+    h1: 'AI consulting for Montana businesses.',
+    lead: 'Forever Gold AI helps Montana owners use AI for the work behind the work: answering calls, following up on leads, booking, invoicing and keeping records in one place.',
+    places: ['Bozeman', 'Belgrade', 'Livingston', 'Big Sky', 'Helena', 'Billings', 'Missoula', 'Butte', 'Great Falls', 'Kalispell', 'Anywhere in the US by video'],
+    why: { title: 'Built for how Montana businesses run', paras: [
+      'Small crews, long drives and owners who do the work themselves. A missed call while you are on a job is a lost customer. AI can answer it, follow up and put the job on the calendar.',
+      'Thomas is based in Bozeman and works with businesses across Montana, and with owners anywhere in the country by phone and video.',
+    ] },
+  },
+};
+
 function consultingSchema(ctx) {
   return {
     '@context': 'https://schema.org',
@@ -754,6 +811,8 @@ const DESCRIPTIONS = {
   about: 'Thomas Gutierrez went from seven years as a restaurant GM to AI consultant in Bozeman, Montana. He builds paperless systems that remember your business.',
   audit: 'Free audit with an AI consultant. Thomas looks at your calls, leads, scheduling, quotes, and invoices, shows what AI can do now, and names the first systems.',
   contact: 'Call or text Thomas at (406) 698-6693, book a free 15-minute call, or send a short note. Forever Gold AI is based in Bozeman, Montana.',
+  'ai-consultant-bozeman': 'AI consultant in Bozeman, MT. Thomas Gutierrez maps your calls, leads, invoices and records and builds one AI system for your business. Free audit.',
+  'ai-montana': 'AI consulting for Montana businesses. AI that answers calls, follows up on leads, books jobs and keeps records. Based in Bozeman. Free audit.',
   faq: 'Straight answers on AI consulting, tech skill, breakdowns, later changes, voice, staff, cost, timing, working outside Montana, and the tools.',
   privacy: 'What Forever Gold AI forms collect and why, how text messages work, STOP and HELP, and the rule that your number is not sold for marketing.',
   sms: 'SMS terms for Forever Gold AI. Who texts, what the texts cover, frequency varies, STOP and HELP, message rates, and a link to the privacy policy.',
@@ -763,6 +822,13 @@ const DESCRIPTIONS = {
 export const PAGES = [
   { slug: '', title: 'AI Consultant in Bozeman, MT | Forever Gold AI', description: DESCRIPTIONS.home, body: home, bodyClass: 'page-home', schema: (ctx) => [businessSchema(ctx), webSiteSchema(ctx)] },
   { slug: 'consulting', title: 'AI Consulting for Your Back Office | Forever Gold AI', description: DESCRIPTIONS.consulting, body: consultingPage, schema: (ctx) => [consultingSchema(ctx), faqSchema(CONSULT_FAQS), breadcrumbSchema(ctx, [{ path: '', name: 'Home' }, { path: 'consulting', name: 'AI consulting' }])] },
+  ...Object.values(LOCAL).map((cfg) => ({
+    slug: cfg.slug,
+    title: cfg.slug === 'ai-montana' ? 'AI Consulting for Montana Businesses | Forever Gold AI' : 'Bozeman AI Consulting for Local Business | Forever Gold AI',
+    description: DESCRIPTIONS[cfg.slug],
+    body: (ctx) => localPage(ctx, cfg),
+    schema: (ctx) => [{ '@context': 'https://schema.org', '@type': 'Service', name: cfg.h1, serviceType: 'AI consulting', areaServed: cfg.places.filter((p) => !p.startsWith('Anywhere')).map((name) => ({ '@type': 'City', name: `${name}, MT` })), provider: { '@id': ctx.abs('#business') } }, breadcrumbSchema(ctx, [{ path: '', name: 'Home' }, { path: cfg.slug, name: cfg.crumb }])],
+  })),
   { slug: 'your-own-brain', title: 'Your Own Business Brain | Forever Gold AI', description: DESCRIPTIONS.brain, body: brainPage, bodyClass: 'page-brain', schema: (ctx) => [brainSchema(ctx), breadcrumbSchema(ctx, [{ path: '', name: 'Home' }, { path: 'your-own-brain', name: 'Your own brain' }])] },
   { slug: 'systems', title: 'Eight AI Systems for Business | Forever Gold AI', description: DESCRIPTIONS.systems, body: systemsHub, schema: (ctx) => [breadcrumbSchema(ctx, [{ path: '', name: 'Home' }, { path: 'systems', name: 'Systems' }])] },
   ...SITE.systems.map((system) => ({
