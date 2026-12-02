@@ -51,6 +51,8 @@ const liveApi = {
   businesses: () => call('/api/businesses'),
   login: (email, password, remember) => call('/api/login', { method: 'POST', body: { email, password, remember } }),
   password: (payload, token) => call('/api/password', { method: 'POST', body: payload, token }),
+  forgot: (email) => call('/api/forgot', { method: 'POST', body: { email } }),
+  reset: (payload) => call('/api/reset', { method: 'POST', body: payload }),
   me: (token, as) => call(`/api/me${as ? `?as=${encodeURIComponent(as)}` : ''}`, { token }),
   rank: (token) => call('/api/rank', { token }),
   requests: (token, business) => call(`/api/requests${business ? `?business=${encodeURIComponent(business)}` : ''}`, { token }),
@@ -399,7 +401,125 @@ function renderLogin() {
     h('p', {}, 'Use your email and password.'),
     message,
     form,
-    h('p', { class: 'note' }, `Forgot your password? Call ${HELP_PHONE}.`)));
+    h('p', { class: 'note' }, 'Forgot your password? ', h('a', { href: '#/forgot' }, 'Click here'), '.')));
+}
+
+// "Forgot your password?": the link is emailed to the address on the login, and the answer is the same
+// whether or not that email has one.
+function renderForgot() {
+  clearTheme();
+  const message = h('p', { class: 'message', role: 'alert' });
+  const email = h('input', { id: 'forgot-email', name: 'email', type: 'email', autocomplete: 'username', required: true, maxlength: 80 });
+  const submit = h('button', { class: 'btn btn-gold', type: 'submit' }, 'Email me a link');
+  const form = h('form', {
+    novalidate: true,
+    onSubmit: async (event) => {
+      event.preventDefault();
+      message.textContent = '';
+      if (!email.value.trim()) {
+        message.textContent = 'Enter the email you sign in with.';
+        email.focus();
+        return;
+      }
+      submit.disabled = true;
+      submit.textContent = 'Sending...';
+      try {
+        const result = await api().forgot(email.value.trim());
+        show(h('section', { class: 'signin wrap' },
+          h('h1', {}, 'Check your email'),
+          h('p', { role: 'status' }, result.message || 'If that email has a login, a link to make a new password is on its way. It works for 1 hour.'),
+          h('p', { class: 'note' }, `Nothing after a few minutes? Check your spam folder, or call ${HELP_PHONE}.`),
+          h('p', {}, h('a', { href: '#/sign-in' }, 'Back to sign in'))));
+      } catch (error) {
+        message.textContent = error.message;
+        submit.disabled = false;
+        submit.textContent = 'Email me a link';
+      }
+    },
+  },
+  h('label', { for: 'forgot-email' }, 'Email', email),
+  submit);
+  show(h('section', { class: 'signin wrap' },
+    h('h1', {}, 'Forgot your password?'),
+    h('p', {}, 'Enter the email you sign in with. We will email you a link to make a new password.'),
+    message,
+    form,
+    h('p', {}, h('a', { href: '#/sign-in' }, 'Back to sign in'))));
+}
+
+// The emailed link opens #/reset/<code>. The code is taken off the address bar right away, so it is not
+// left in the browser history, and kept only in memory until the new password is saved.
+function renderReset(code) {
+  clearTheme();
+  if (code) {
+    state.resetCode = code;
+    if (typeof history !== 'undefined' && typeof history.replaceState === 'function') history.replaceState(null, '', '#/reset');
+  }
+  const message = h('p', { class: 'message', role: 'alert' });
+  if (!state.resetCode) {
+    show(h('section', { class: 'signin wrap' },
+      h('h1', {}, 'That link did not work'),
+      h('p', {}, 'Open the newest link from your email, or ask for a new one.'),
+      h('p', {}, h('a', { class: 'btn btn-gold', href: '#/forgot' }, 'Email me a new link'))));
+    return;
+  }
+  const password = h('input', { id: 'reset-password', name: 'password', type: 'password', autocomplete: 'new-password', required: true, maxlength: 64 });
+  const confirm = h('input', { id: 'reset-confirm', name: 'confirm', type: 'password', autocomplete: 'new-password', required: true, maxlength: 64 });
+  const submit = h('button', { class: 'btn btn-gold', type: 'submit' }, 'Save password');
+  const again = h('p', { hidden: true }, h('a', { href: '#/forgot' }, 'Email me a new link'));
+  const form = h('form', {
+    novalidate: true,
+    onSubmit: async (event) => {
+      event.preventDefault();
+      message.textContent = '';
+      if (!password.value || password.value !== confirm.value) {
+        message.textContent = password.value ? 'Those passwords did not match.' : 'Enter a password.';
+        password.focus();
+        return;
+      }
+      submit.disabled = true;
+      submit.textContent = 'Saving...';
+      try {
+        const result = await api().reset({ token: state.resetCode, password: password.value, confirm: confirm.value, remember: true });
+        state.resetCode = '';
+        clearSession();
+        saveSession({
+          token: result.token,
+          slug: result.slug,
+          isTeam: result.isTeam,
+          mustSetPassword: false,
+          expiresAt: result.expiresAt,
+        }, true);
+        state.cache = {};
+        state.siteCache = {};
+        state.adsCache = {};
+        state.drafts = {};
+        state.teamData = null;
+        state.prints = {};
+        state.brands = {};
+        state.brand = null;
+        go(result.isTeam ? '#/team' : `#/b/${encodeURIComponent(result.slug)}`);
+      } catch (error) {
+        message.textContent = error.message;
+        if (error.code === 'reset_expired') {
+          state.resetCode = '';
+          again.hidden = false;
+          return;
+        }
+        submit.disabled = false;
+        submit.textContent = 'Save password';
+      }
+    },
+  },
+  h('label', { for: 'reset-password' }, 'New password', password),
+  h('label', { for: 'reset-confirm' }, 'Type it again', confirm),
+  submit);
+  show(h('section', { class: 'signin wrap' },
+    h('h1', {}, 'Make a new password'),
+    h('p', {}, 'Any password works, even a short one.'),
+    message,
+    form,
+    again));
 }
 
 function renderSetPassword() {
@@ -1982,6 +2102,8 @@ export async function route() {
   const parts = currentParts();
   if (parts[0] === 'password') return renderSetPassword();
   if (parts[0] === 'sign-in') return renderLogin();
+  if (parts[0] === 'forgot') return renderForgot();
+  if (parts[0] === 'reset') return renderReset(parts[1] || '');
   if (parts[0] === 'team') return renderTeam(ticket);
   if (parts[0] === 'b' && parts[1] && parts[2] === 'lead' && parts[3]) return renderLead(parts[1], parts[3], ticket);
   if (parts[0] === 'b' && parts[1] && parts[2] === 'add') return renderAdd(parts[1], ticket);
