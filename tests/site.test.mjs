@@ -386,7 +386,7 @@ test('system pages, work, stripe, and goldie', () => {
   assert.match(privacy, /<h2>Talking to Goldie<\/h2>/);
   assert.match(privacy, /runs on ElevenLabs/);
   const rawBlob = walk(docs)
-    .filter((f) => /\.(html|css|js|svg|txt|xml)$/i.test(f))
+    .filter((f) => /\.(html|css|js|svg|txt|xml)$/i.test(f) && !relPosix(docs, f).startsWith('crm/demo/'))
     .map((f) => readFileSync(f, 'utf8'))
     .join('\n');
   const blob = rawBlob.toLowerCase();
@@ -652,7 +652,11 @@ test('v3: pictures in every box, no dimmed cards, form near the top, About tells
   for (const line of ['stepped down', 'Bozeman, Montana', 'Gold Mobile Mechanic', 'memory base', 'jobsite demo']) assert.ok(aboutText.includes(line), line);
   assert.doesNotMatch(aboutText, /Obsidian|Cortana|Scott/);
   const demo = readFileSync(join(docs, 'crm/demo/index.html'), 'utf8').replace(/data:[a-z/+-]+;base64,[A-Za-z0-9+/=]+/g, '');
-  assert.doesNotMatch(demo, /kraken|bridger|birdie|montana movers/i);
+  // The explicitly approved public demo uses client names, but only fictional records.
+  assert.match(demo, /DEMO WITH SAMPLE DATA/);
+  assert.match(demo, /const SESSION_KEY = 'fg_crm_demo_session'/);
+  assert.doesNotMatch(demo, /const SESSION_KEY = 'fg_crm_session'/);
+  assert.match(demo, /sample password 1234/);
   assert.match(demo, /noindex/);
   assert.match(demo, /window\.CRM_API/);
 });

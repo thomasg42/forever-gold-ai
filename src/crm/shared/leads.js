@@ -97,8 +97,9 @@ export function isTestRecord(fields) {
 export function sourceKind(source) {
   const text = cell(source);
   if (!text || /^unknown$/i.test(text)) return 'none';
-  if (/^added by hand: (called|messaged) from an ad/i.test(text)) return 'ad';
-  if (/facebook|instagram|\bmeta\b|\bfb\b|\big\b|fbclid|\bad_id=|\bcampaign_id=|utm_medium=paid/i.test(text)) return 'ad';
+  if (/^added by hand: (called|messaged) from an ad/i.test(text)) return 'reported-ad';
+  if (/\b(?:ad_id|campaign_id)=\d+\b|utm_medium=(?:paid(?:_social)?|cpc|ppc)(?:\b|&)/i.test(text)) return 'ad';
+  if (/facebook|instagram|\bmeta\b|\bfb\b|\big\b|fbclid/i.test(text)) return 'social';
   return 'other';
 }
 
@@ -196,7 +197,7 @@ export function buildLeads(values = []) {
   return { missing: [], leads, columns };
 }
 
-export const needsFollowUp = (lead) => !lead.isTest && !lead.contactStatus && !lead.bookingStatus;
+export const needsFollowUp = (lead) => !lead.isTest && (!lead.contactStatus || lead.contactStatus === 'Attempted') && !lead.bookingStatus;
 
 function stage(key, label, leads, recordedField, values) {
   const recorded = leads.filter((lead) => lead[recordedField]).length;

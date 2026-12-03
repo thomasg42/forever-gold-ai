@@ -57,6 +57,8 @@ const liveApi = {
   rank: (token) => call('/api/rank', { token }),
   requests: (token, business) => call(`/api/requests${business ? `?business=${encodeURIComponent(business)}` : ''}`, { token }),
   sendRequest: (token, form) => call('/api/requests', { method: 'POST', token, form }),
+  requestReply: (payload, token) => call('/api/requests/reply', { method: 'POST', body: payload, token }),
+  requestRead: (payload, token) => call('/api/requests/read', { method: 'POST', body: payload, token }),
   requestStatus: (payload, token) => call('/api/requests/status', { method: 'POST', body: payload, token }),
   person: (payload, token) => call('/api/people', { method: 'POST', body: payload, token }),
   leads: (business, token) => call(`/api/leads?business=${encodeURIComponent(business)}`, { token }),
@@ -74,8 +76,12 @@ const state = {
   teamSlug: 'forever-gold',
   cache: {},
   drafts: {},
+  replyDrafts: {},
+  requestDrafts: {},
+  openThreads: {},
+  requestCache: {},
   filter: { view: 'follow', source: 'all', q: '', showTests: false },
-  adsRange: 'launch',
+  adsRange: '7d',
   siteRange: '7d',
   siteCache: {},
   adsCache: {},
@@ -129,6 +135,7 @@ function signOut() {
   state.siteCache = {};
   state.adsCache = {};
   state.drafts = {};
+  state.replyDrafts = {}; state.requestDrafts = {}; state.openThreads = {}; state.requestCache = {};
   state.teamData = null;
   state.prints = {};
   state.brands = {};
@@ -179,7 +186,7 @@ function clearTheme() {
     call.hidden = false;
     call.href = 'tel:+14066986693';
     call.setAttribute('aria-label', 'Call Forever Gold AI at (406) 698-6693');
-    call.replaceChildren(document.createTextNode('Call Now'), (() => {
+    call.replaceChildren(document.createTextNode('Call support'), (() => {
       const number = document.createElement('span');
       number.className = 'call-number';
       number.textContent = ' (406) 698-6693';
@@ -220,19 +227,10 @@ function applyTheme(brand) {
   }
   const call = document.querySelector('header .call-now');
   if (call) {
-    if (brand.tel) {
-      call.hidden = false;
-      call.href = `tel:${brand.tel}`;
-      call.setAttribute('aria-label', `Call ${brand.name} at ${brand.phone}`);
-      call.replaceChildren(document.createTextNode('Call Now'), (() => {
-        const number = document.createElement('span');
-        number.className = 'call-number';
-        number.textContent = ` ${brand.phone}`;
-        return number;
-      })());
-    } else {
-      call.hidden = true;
-    }
+    call.hidden = false;
+    call.href = 'tel:+14066986693';
+    call.setAttribute('aria-label', 'Call Forever Gold support at (406) 698-6693');
+    call.textContent = 'Call support';
   }
 }
 const appEl = () => document.getElementById('app');
@@ -292,7 +290,7 @@ function telHref(phone) {
 }
 const safeMail = (email) => (/^[^\s@<>"']+@[^\s@<>"']+\.[^\s@<>"']+$/.test(email || '') ? `mailto:${email}` : null);
 
-const SOURCE_LABEL = { ad: 'From an ad', other: 'Other source', none: 'Source not recorded' };
+const SOURCE_LABEL = { ad: 'Tracked ad', 'reported-ad': 'Reported ad (unverified)', social: 'Social referral (paid unknown)', other: 'Other source', none: 'Source not recorded' };
 
 function errorBox(error, retry) {
   return h('div', { class: 'page wrap' },
@@ -327,6 +325,7 @@ function loginFields() {
   const message = h('p', { class: 'message', role: 'alert' });
   const email = h('input', { id: 'email', name: 'email', type: 'email', autocomplete: 'username', required: true, maxlength: 80 });
   const password = h('input', { id: 'password', name: 'password', type: 'password', autocomplete: 'current-password', required: true, maxlength: 64 });
+  const reveal = h('button', { class: 'text-btn', type: 'button', 'aria-controls': 'password', 'aria-pressed': 'false', onClick: (event) => { const shown = password.type === 'password'; password.type = shown ? 'text' : 'password'; event.currentTarget.textContent = shown ? 'Hide password' : 'Show password'; event.currentTarget.setAttribute('aria-pressed', String(shown)); } }, 'Show password');
   const remember = h('input', { id: 'remember', type: 'checkbox', checked: true });
   const submit = h('button', { class: 'btn btn-gold', type: 'submit' }, 'Sign in');
   const form = h('form', {
@@ -355,6 +354,7 @@ function loginFields() {
         state.siteCache = {};
         state.adsCache = {};
         state.drafts = {};
+  state.replyDrafts = {}; state.requestDrafts = {}; state.openThreads = {}; state.requestCache = {};
         state.teamData = null;
         state.prints = {};
         state.brands = {};
@@ -375,7 +375,9 @@ function loginFields() {
   },
   h('label', { for: 'email' }, 'Email', email),
   h('label', { for: 'password' }, 'Password', password),
+  reveal,
   h('label', { class: 'check', for: 'remember' }, remember, 'Keep me signed in on this device'),
+  h('p', { class: 'note' }, 'On a shared device, uncheck this and sign out when you finish.'),
   submit);
   return { form, message };
 }
@@ -401,7 +403,7 @@ function renderLogin() {
     h('p', {}, 'Use your email and password.'),
     message,
     form,
-    h('p', { class: 'note' }, 'Forgot your password? ', h('a', { href: '#/forgot' }, 'Click here'), '.')));
+    h('p', { class: 'note' }, h('a', { class: 'recovery-link', href: '#/forgot' }, 'Forgot your password? Click here.'))));
 }
 
 // "Forgot your password?": the link is emailed to the address on the login, and the answer is the same
@@ -494,6 +496,7 @@ function renderReset(code) {
         state.siteCache = {};
         state.adsCache = {};
         state.drafts = {};
+  state.replyDrafts = {}; state.requestDrafts = {}; state.openThreads = {}; state.requestCache = {};
         state.teamData = null;
         state.prints = {};
         state.brands = {};
@@ -683,7 +686,7 @@ function callNext(slug, data) {
     return h('section', { class: 'next-up clear', 'aria-label': 'Who to call next' },
       h('div', { class: 'next-copy' },
         h('h2', {}, 'No one is waiting on a call'),
-        h('p', {}, 'Every inquiry on your records has a contact or booking recorded.')));
+        h('p', {}, 'No inquiry is waiting for its first successful contact or a retry.')));
   }
   const dated = waiting.filter((lead) => lead.receivedAt !== null && lead.receivedAt !== undefined).sort((a, b) => a.receivedAt - b.receivedAt);
   const first = dated[0] || waiting[0];
@@ -712,8 +715,8 @@ function leadCard(slug, lead, labels, onContacted = () => {}) {
   ];
   const tel = telHref(lead.phone);
   const name = lead.name || 'No name recorded';
-  const contacted = ['Reached', 'Qualified', 'Not a fit'].includes(lead.contactStatus);
-  const box = h('input', { type: 'checkbox', checked: contacted, 'aria-label': `Did we contact ${name}?` });
+  const box = h('select', { 'aria-label': `Contact status for ${name}` },
+    ['', 'Attempted', 'Reached', 'Qualified', 'Not a fit'].map(value => h('option', { value, selected: value === lead.contactStatus }, value || 'Not recorded')));
   box.addEventListener('change', () => onContacted(lead, box));
   return h('li', { class: 'lead' },
     h('a', { class: 'lead-main', href: `#/b/${encodeURIComponent(slug)}/lead/${encodeURIComponent(lead.key)}` },
@@ -721,17 +724,17 @@ function leadCard(slug, lead, labels, onContacted = () => {}) {
       h('span', { class: 'lead-meta' }, fmtWhen(lead.receivedAt)),
       h('span', { class: 'lead-meta' }, [lead.project && `${labels.project || 'Project'}: ${lead.project}`, state.adNames[adIdFromSource(lead.source)] ? `Ad: ${state.adNames[adIdFromSource(lead.source)]}` : SOURCE_LABEL[lead.sourceKind]].filter(Boolean).join(' · ')),
       h('span', { class: 'pills' }, pills)),
-    !lead.isTest && h('label', { class: 'lead-contacted' }, box, h('span', {}, 'Contacted?')),
+    !lead.isTest && h('label', { class: 'lead-contacted' }, box, h('span', {}, 'Contact status')),
     tel && h('a', { class: 'lead-call', href: tel, 'aria-label': `Call ${name} at ${fmtPhone(lead.phone)}` }, 'Call'));
 }
 
-// One tap: yes means Reached, no clears it. It only changes once the server confirms the save.
+// Explicit status changes preserve Qualified and Not a fit until the user changes them.
 async function saveContacted(slug, data, lead, box) {
   const session = getSession();
   box.disabled = true;
   state.saving += 1;
   try {
-    const result = await api().update({ business: slug, key: lead.key, changes: { contactStatus: box.checked ? 'Reached' : '' }, expectedUpdatedAt: lead.crmUpdatedAt }, session.token);
+    const result = await api().update({ business: slug, key: lead.key, changes: { contactStatus: box.value }, expectedUpdatedAt: lead.crmUpdatedAt }, session.token);
     const index = data.leads.findIndex((item) => item.key === lead.key);
     if (index >= 0) data.leads[index] = result.lead;
     data.summary = result.summary;
@@ -739,7 +742,7 @@ async function saveContacted(slug, data, lead, box) {
     route();
   } catch (error) {
     if (handleSignedOut(error, slug)) return;
-    box.checked = !box.checked;
+    box.value = lead.contactStatus || '';
     box.disabled = false;
     const card = box.closest('.lead');
     if (card) card.append(h('p', { class: 'message', role: 'alert' }, error.message));
@@ -762,17 +765,17 @@ function renderList(container, slug, data) {
 }
 
 // ---------- Ad numbers ----------
-const AD_RANGES = [['launch', 'Since launch'], ['7d', 'Last 7 days'], ['today', 'Today']];
-const count = (value) => new Intl.NumberFormat('en-US').format(value);
+const AD_RANGES = [['today', 'Today'], ['7d', 'Last 7 days'], ['month', 'This month'], ['launch', 'All available']];
+const count = (value) => value === null || value === undefined ? 'Unknown' : new Intl.NumberFormat('en-US').format(value);
 const moneyOr = (value, fallback) => (value === null || value === undefined ? fallback : fmtMoney(value));
 
 function adCard(ad) {
   return h('li', { class: 'ad-card' },
     h('h3', {}, ad.name),
     h('dl', { class: 'ad-facts' },
-      h('div', {}, h('dt', {}, 'Spent'), h('dd', {}, fmtMoney(ad.spend))),
-      h('div', {}, h('dt', {}, 'Link clicks'), h('dd', {}, count(ad.linkClicks))),
-      h('div', {}, h('dt', {}, 'Page views'), h('dd', {}, count(ad.landingPageViews))),
+      h('div', {}, h('dt', {}, 'Spent'), h('dd', {}, moneyOr(ad.spend, 'Unknown'))),
+      h('div', {}, h('dt', {}, 'Link clicks'), h('dd', {}, known(ad.linkClicks))),
+      h('div', {}, h('dt', {}, 'Page views'), h('dd', {}, known(ad.landingPageViews))),
       h('div', {}, h('dt', {}, 'Inquiries'), h('dd', {}, count(ad.forms))),
       h('div', {}, h('dt', {}, 'Booked'), h('dd', {}, ad.booked === null ? 'Unknown' : count(ad.booked))),
       h('div', {}, h('dt', {}, 'Paid'), h('dd', {}, ad.paid === null ? 'Unknown' : count(ad.paid))),
@@ -788,7 +791,7 @@ function moneyChain(board) {
   const links = [
     ['Ad spend', fmtMoney(totals.spend), 'meta'],
     ['Link clicks', count(totals.linkClicks), 'meta'],
-    ['Inquiries from ads', count(forms.fromAds), 'records'],
+    ['Tracked ad inquiries', count(forms.fromAds), 'records'],
     ['Booked', known(funnel.booked, count), 'records'],
     ['Paying', known(funnel.paid, count), 'records'],
     ['Collected', known(board.collected, fmtMoney), 'records'],
@@ -799,11 +802,11 @@ function moneyChain(board) {
         h('span', { class: 'chain-label' }, label),
         h('strong', { class: 'chain-value' }, value)))),
     h('p', { class: 'chain-verdict' }, board.backPerDollar === null || board.backPerDollar === undefined
-      ? 'Money back per $1 shows once a payment is recorded on a lead from an ad.'
-      : `${fmtMoney(board.backPerDollar)} back for every $1 of ads.`));
+      ? 'Collections per $1 stays unknown until collections are recorded for every tracked ad inquiry and refunds are resolved.'
+      : `${fmtMoney(board.backPerDollar)} in recorded gross collections per $1 spent. This is not profit.`));
 }
 
-const PIXEL_LABELS = { PageView: 'Pages opened', CallIntent: 'Call taps, all visitors', Lead: 'Inquiries sent', Contact: 'Contact taps' };
+const PIXEL_LABELS = { PageView: 'Pixel page events', CallIntent: 'Pixel call-intent events', Lead: 'Pixel lead events', Contact: 'Pixel contact events' };
 const PIXEL_NOTES = { CallIntent: 'A tap, not a finished call' };
 
 // The website pixel counts every visitor, not only ad clicks. Event names come from Meta, so they are text only.
@@ -818,13 +821,13 @@ function pixelBlock(pixel) {
     names.length
       ? h('dl', { class: 'stats' }, names.map((name) => statBox(PIXEL_LABELS[name] || name, count(pixel.events[name]), PIXEL_NOTES[name] || null)))
       : h('p', { class: 'note' }, 'Meta reports no pixel events in these dates.'),
-    h('p', { class: 'note' }, `Pixel ${pixel.datasetId}. It counts everyone on the website, not only people who came from an ad.${pixel.partial ? ' Very busy dates may show a little low.' : ''}`),
+    h('p', { class: 'note' }, `Pixel ${pixel.datasetId}. It counts everyone on the website, not only people who came from an ad.${pixel.partial ? ' These are partial counts; Meta returned an incomplete range.' : ''}`),
   ];
 }
 
 function adsBoard(board) {
   const { totals, forms, funnel, costs } = board;
-  const fromYourRecords = funnel.notRecorded ? `${funnel.notRecorded} not recorded` : null;
+  const missing = n => n ? `${n} not recorded` : null;
   return [
     (board.alerts || []).length > 0 && h('ul', { class: 'alerts', 'aria-label': 'Alerts' }, board.alerts.map((alert) => h('li', { class: 'message' }, alert.text))),
     moneyChain(board),
@@ -835,21 +838,21 @@ function adsBoard(board) {
       statBox('Reach', count(totals.reach)),
       statBox('Link clicks', count(totals.linkClicks), moneyOr(costs.perLinkClick, null) && `${fmtMoney(costs.perLinkClick)} per click`),
       statBox('Page views', count(totals.landingPageViews)),
-      statBox('Call button taps', count(totals.callTaps), 'A tap, not a finished call')),
+      statBox('Ad call taps', totals.callTaps == null ? null : count(totals.callTaps), 'Only a verified call event counts; generic conversions do not.')),
     ...(board.pixel ? pixelBlock(board.pixel) : []),
     h('h3', { class: 'board-title' }, 'From your records'),
     h('dl', { class: 'stats' },
-      statBox('Inquiries in these dates', count(forms.total), `${count(forms.fromAds)} from ads, ${count(forms.otherSource)} other${forms.addedByHand ? `, ${count(forms.addedByHand)} added by hand` : ''}`),
+      statBox('Inquiries in these dates', count(forms.total), `${count(forms.fromAds)} tracked ad · ${count(forms.reportedAds || 0)} reported ad · ${count(forms.social || 0)} social · ${count(forms.otherSource || 0)} other · ${count(forms.unknown || 0)} unknown`),
       statBox('Cost per ad inquiry', moneyOr(costs.perForm, 'None yet')),
-      statBox('Booked from ads', funnel.booked === null ? null : count(funnel.booked), fromYourRecords),
-      statBox('Paying from ads', funnel.paid === null ? null : count(funnel.paid), fromYourRecords),
+      statBox('Booked from ads', funnel.booked === null ? null : count(funnel.booked), missing(funnel.bookedNotRecorded)),
+      statBox('Paying from ads', funnel.paid === null ? null : count(funnel.paid), missing(funnel.paidNotRecorded ?? funnel.notRecorded)),
       statBox('Cost per paying customer', costs.perPaidCustomer === null ? null : fmtMoney(costs.perPaidCustomer)),
       statBox('Potential money from ads', moneyOr(board.potential, null)),
       statBox('Collected from ads', moneyOr(board.collected, null), board.backPerDollar === null ? null : `${fmtMoney(board.backPerDollar)} back per $1 of ads`)),
     board.formsWithoutAdId > 0 && h('p', { class: 'note' }, `${board.formsWithoutAdId} came from an ad but do not say which one, so they are not in the ad by ad list.`),
     board.ads.length > 0 && h('h3', { class: 'board-title' }, 'Ad by ad'),
     board.ads.length > 0 && h('ul', { class: 'ad-list' }, board.ads.map(adCard)),
-    h('p', { class: 'note' }, 'Spend and clicks come from Meta and can lag by a few minutes. Paying customers only count once someone marks the payment on a lead.'),
+    h('p', { class: 'note' }, 'Spend and clicks come from Meta. Customer outcomes use inquiries received in these dates, even if payment came later. Collections are gross recorded amounts, not profit or cash received during the selected dates. Social referrals and customer-reported ads are shown separately from tracked ads.'),
   ];
 }
 
@@ -865,6 +868,7 @@ function adsPanel(slug, token, onNames) {
       'aria-pressed': String(state.adsRange === id),
       onClick: () => {
         state.adsRange = id;
+        state.siteRange = id === 'launch' ? 'all' : id;
         load(true);
       },
     }, label)));
@@ -877,7 +881,7 @@ function adsPanel(slug, token, onNames) {
       }
       for (const ad of board.ads) state.adNames[ad.adId] = ad.name;
       onNames();
-      body.replaceChildren(...adsBoard(board).filter(Boolean));
+      body.replaceChildren(h('p', { class: 'date-context' }, dateContext(board.range)), ...adsBoard(board).filter(Boolean));
     };
     // A live redraw paints the board it just fetched instead of flashing a loading line.
     const cached = state.adsCache[key];
@@ -900,7 +904,7 @@ function adsPanel(slug, token, onNames) {
 }
 
 // ---------- Website numbers ----------
-const SITE_RANGES = [['today', 'Today'], ['7d', 'Last 7 days'], ['month', 'Whole month'], ['all', 'Entire time']];
+const SITE_RANGES = [['today', 'Today'], ['7d', 'Last 7 days'], ['month', 'This month'], ['all', 'All available']];
 
 function syncMark() {
   return h('span', { class: 'sync-mark', role: 'status', 'aria-label': 'Syncing' });
@@ -916,7 +920,7 @@ function waitingSite() {
       statBox('Call button', syncMark(), 'A tap. This does not show whether the owner answered.')),
     h('h3', { class: 'board-title' }, 'Where people clicked'),
     h('p', { class: 'note sync-line' }, syncMark(), ' Syncing'),
-    h('h3', { class: 'board-title' }, 'From the form'),
+    h('h3', { class: 'board-title' }, 'Form attempt details'),
     h('p', { class: 'note sync-line' }, syncMark(), ' Syncing'),
   ];
 }
@@ -970,18 +974,20 @@ function trackerNote(tracker) {
   return h('p', { class: 'note' }, 'This site still runs the first counter: menu links, section links, tabs and Call taps. Every other button is counted once it gets the new counter.');
 }
 
+function readablePlace(value) {
+  if (!value || value === '/') return value === '/' ? 'Home' : 'Not recorded';
+  const text = String(value).replace(/^\//, '').replace(/\.html$/, '').replace(/[-_]/g, ' ').replace(/\//g, ' / ');
+  return text.replace(/\bfaq\b/gi, 'Frequently asked questions').replace(/^./, c => c.toUpperCase());
+}
 function tapRow(tap, most) {
-  const name = tap.kind === 'outbound' ? `${tap.spot || 'Link'} (${tap.label})` : (tap.label || 'Link');
-  const where = tap.opens ? `Opens ${pageName(tap.page)}` : [pageName(tap.page), tap.kind === 'outbound' ? '' : tap.spot].filter(Boolean).join(' · ');
-  const row = h('li', { class: `tap-row kind-${tap.kind}` },
-    h('span', { class: 'tap-name' }, name),
-    h('span', { class: 'tap-where' }, `${TAP_KIND[tap.kind] || 'Tap'} · ${where}`),
-    h('strong', { class: 'tap-count' }, count(tap.hits)),
-    h('span', { class: 'tap-bar', 'aria-hidden': 'true' }));
-  // A bar for size at a glance. Set through the style object, which the page's security policy allows.
-  const share = most ? Math.max(3, Math.round((tap.hits / most) * 100)) : 0;
-  if (row.style && typeof row.style.setProperty === 'function') row.style.setProperty('--share', `${share}%`);
-  return row;
+  const legacy = tap.legacy !== false;
+  const location = legacy ? (tap.opens ? 'Origin not recorded' : `${pageName(tap.page)} · Section not recorded`) : `${pageName(tap.page)} · ${readablePlace(tap.spot)}`;
+  const destination = tap.destination || (tap.opens ? tap.page : 'Not recorded');
+  return h('li', { class: `tap-row kind-${tap.kind}` },
+    h('span', { class: 'tap-name' }, tap.label || 'Unnamed control'),
+    h('span', { class: 'tap-where' }, `${TAP_KIND[tap.kind] || 'Tap'} · Page / section: ${location}`),
+    h('span', { class: 'tap-destination' }, `Opens: ${destination}`),
+    h('strong', { class: 'tap-count', 'aria-label': `${count(tap.hits)} taps` }, count(tap.hits)));
 }
 
 function tapName(tap) {
@@ -990,60 +996,68 @@ function tapName(tap) {
 }
 
 function biggestLines(board) {
-  const taps = Array.isArray(board.taps) ? board.taps : [];
+  const taps = Array.isArray(board.taps) ? [...board.taps].sort((a,b) => b.hits - a.hits) : [];
   if (!taps.length) return null;
   const top = taps[0];
-  const aside = taps.find((tap) => tap !== top && tap.kind !== 'call' && !/submit/i.test(tap.label || '') && !/call now/i.test(tap.label || ''));
+  const aside = taps.find((tap) => tap.kind !== 'call' && !/submit/i.test(tap.label || '') && !/call now/i.test(tap.label || ''));
   return h('div', { class: 'biggest' },
     h('p', {}, `Biggest tap: ${tapName(top)} (${count(top.hits)})`),
-    aside && h('p', {}, `Most tapped besides Call Now and Submit: ${tapName(aside)} (${count(aside.hits)})`));
+    aside && aside !== top && h('p', {}, `Most tapped besides Call Now and Submit: ${tapName(aside)} (${count(aside.hits)})`));
 }
 
 function tapList(board) {
-  const taps = Array.isArray(board.taps) ? board.taps : [];
+  const taps = Array.isArray(board.taps) ? [...board.taps].sort((a,b) => b.hits - a.hits) : [];
   if (!taps.length) return h('p', { class: 'note' }, 'No taps in this range.');
   const most = taps[0].hits || 1;
   const top = taps.slice(0, 10);
   return h('div', { class: 'taps' },
     h('ol', { class: 'tap-list', 'aria-label': 'Most tapped' }, top.map((tap) => tapRow(tap, most))),
     taps.length > top.length && h('details', { class: 'taps-all' },
-      h('summary', {}, `Show every tap (${count(board.tapsTotal || taps.length)})`),
+      h('summary', {}, `Show more click locations (${count(board.tapsTotal || taps.length)})`),
       h('ol', { class: 'tap-list' }, taps.map((tap) => tapRow(tap, most))),
       (board.tapsTotal || 0) > taps.length && h('p', { class: 'note' }, `Showing the ${count(taps.length)} most tapped.`)));
+}
+
+function dateContext(range) {
+  if (!range) return 'Dates unavailable. Select a range to retry.';
+  const start = range.since || range.start;
+  const end = range.until || range.end;
+  return `${start ? fmtDay(start) : 'First available record'} – ${end ? fmtDay(end) : 'today'} · ${range.timezone || range.timeZone || 'America/Denver'}`;
 }
 
 function siteBoard(board) {
   const rangeNote = board.range?.key === 'all'
     ? 'Entire time starts the day counting began on this site. Earlier visits are not here.'
-    : (board.range?.key === 'month' ? 'This calendar month, Denver time.' : '');
+    : '';
   const contacts = Array.isArray(board.contacts) ? board.contacts : [];
-  const full = board.tracker?.version === 2;
+  const full = board.tracker?.version >= 2 && !board.partialCoverage;
   return [
     rangeNote && h('p', { class: 'note' }, rangeNote),
     h('dl', { class: 'stats' },
-      statBox('Viewed', count(board.people), 'People who opened the site'),
-      statBox('Started a form', count(board.formStarts), 'Filled in, then left without submit'),
-      statBox('Hit submit', count(board.forms), 'The tap. It still has to reach the owner.'),
-      statBox('Call button', count(board.calls), 'A tap. This does not show whether the owner answered.')),
+      statBox('Unique browsers', count(board.people), 'One browser ID. A person may use several devices.'),
+      statBox('Left an unfinished form', count(board.formStarts), 'Entered a field, then left without submitting.'),
+      statBox('Form submit attempts', count(board.forms), 'The browser submitted. Check Customers for received inquiries.'),
+      statBox('Call taps', count(board.calls), 'A tap. This does not show whether the owner answered.')),
     biggestLines(board),
     // Before the every-button counter, emails, texts and outside links were never counted: Unknown, not zero.
     h('dl', { class: 'stats taps-more' },
-      statBox('Email taps', full ? count(board.emails || 0) : null, 'Opens their email app'),
-      statBox('Text taps', full ? count(board.texts || 0) : null, 'Opens their messages'),
-      statBox('Outside links', full ? count(board.outbound || 0) : null, 'Left for another site')),
+      statBox('Email taps', full ? count(board.emails) : null, 'Opens their email app'),
+      statBox('Text taps', full ? count(board.texts) : null, 'Opens their messages'),
+      statBox('Outside links', full ? count(board.outbound) : null, 'Left for another site')),
     h('h3', { class: 'board-title' }, 'Where people clicked'),
     trackerNote(board.tracker),
+    h('p', { class: 'note' }, `Each row names the control, its page and section, and what it opens. Repeated taps count again.${board.locationSince ? ` Detailed locations available since ${fmtDay(board.locationSince)}.` : ' Detailed locations begin with the next tracker update.'} Older origin details cannot be recovered.${board.partialCoverage ? ' This range includes dates before full tracking; extended totals are unknown.' : ''}`),
     tapList(board),
-    board.depth && h('h3', { class: 'board-title' }, 'How far people read'),
+    board.depth && h('h3', { class: 'board-title' }, 'Scroll depth'),
     board.depth && h('dl', { class: 'stats depth' },
       statBox('Saw a quarter', count(board.depth['25%'] || 0)),
       statBox('Saw half', count(board.depth['50%'] || 0)),
       statBox('Saw three quarters', count(board.depth['75%'] || 0)),
       statBox('Reached the bottom', count(board.depth['100%'] || 0))),
-    board.depth && h('p', { class: 'note' }, 'Page views that got that far, counted since every-button counting began.'),
-    h('h3', { class: 'board-title' }, 'From the form'),
+    board.depth && h('p', { class: 'note' }, 'Page loads where the viewport reached this point. Short pages may reach the bottom immediately; this does not measure reading.'),
+    h('h3', { class: 'board-title' }, 'Form attempt details'),
     contacts.length === 0
-      ? h('p', { class: 'note' }, 'No one has hit submit in this range.')
+      ? h('p', { class: 'note' }, 'No contact details were captured from form attempts in this range.')
       : h('ul', { class: 'ad-list' }, contacts.map((person) => h('li', { class: 'ad-card site-contact' },
         h('h3', {}, person.name || 'Name not given'),
         person.phone
@@ -1063,7 +1077,7 @@ function sitePanel(slug, token) {
     const when = Date.parse(board?.fetchedAt || '') || Date.now();
     const waiting = !board || !board.collecting || !board.seen;
     const stamp = h('p', { class: 'fetched' }, `${waiting ? 'Checked' : 'Counted'} ${fmtWhen(when)}`);
-    body.replaceChildren(stamp, ...(waiting ? waitingSite() : siteBoard(board)).filter(Boolean));
+    body.replaceChildren(h('p', { class: 'date-context' }, dateContext(board?.range)), stamp, ...(waiting ? waitingSite() : siteBoard(board)).filter(Boolean));
   };
   const load = async (fresh) => {
     if (typeof api().site !== 'function') {
@@ -1076,6 +1090,7 @@ function sitePanel(slug, token) {
       'aria-pressed': String(state.siteRange === id),
       onClick: () => {
         state.siteRange = id;
+        state.adsRange = id === 'all' ? 'launch' : id;
         load(true);
       },
     }, label)));
@@ -1100,26 +1115,22 @@ function sitePanel(slug, token) {
 function websiteLine(site) {
   if (!site) return '';
   if (!site.collecting || !site.seen) return 'Syncing with the website.';
-  return `Last 7 days: ${count(site.people)} people, ${count(site.formStarts)} started a form, ${count(site.forms)} submitted, ${count(site.calls)} call taps.`;
+  return `Last 7 days: ${count(site.people)} browsers, ${count(site.formStarts)} unfinished forms, ${count(site.forms)} submit attempts, ${count(site.calls)} call taps.`;
 }
 
 const siteLabel = (url) => String(url || '').replace(/^https?:\/\//, '').replace(/\/$/, '');
 
 function websiteCard(brand) {
   if (!brand) return null;
-  const jump = (id) => () => {
-    const target = document.getElementById(id);
-    if (target && typeof target.scrollIntoView === 'function') target.scrollIntoView({ block: 'start' });
-    if (target && typeof target.focus === 'function') target.focus();
-  };
+  const slug = currentParts()[1];
   return h('section', { class: 'panel website-card', 'aria-labelledby': 'site-card-title' },
     brand.hero ? h('img', { class: 'hero-shot', src: brand.hero, alt: '', loading: 'lazy' }) : null,
     h('h2', { id: 'site-card-title' }, siteLabel(brand.website) || 'Your website link'),
     brand.slogan ? h('p', {}, brand.slogan) : null,
     h('div', { class: 'save-row' },
       brand.website ? h('a', { class: 'btn btn-gold', href: brand.website, target: '_blank', rel: 'noopener' }, `Open ${siteLabel(brand.website)}`) : null,
-      h('button', { class: 'btn', type: 'button', onClick: jump('change-title') }, 'Ask for a change'),
-      h('button', { class: 'btn', type: 'button', onClick: jump('ads-ask-title') }, 'Ads')));
+      h('a', { class: 'btn', href: sectionHref(slug, 'messages') }, 'Messages & requests'),
+      h('a', { class: 'btn', href: sectionHref(slug, 'ads') }, 'View ad results')));
 }
 
 // Mirrors the Worker's limits so a big video is refused before a long upload, not after it.
@@ -1142,22 +1153,79 @@ function fileProblem(list) {
 }
 
 // The client reads their request's status from their side; the team reads it as a work queue.
-const STATUS_WORDS = { new: 'Sent', seen: 'Forever Gold has seen it', done: 'Done' };
-const TEAM_STATUS = { new: 'New', seen: 'Seen', done: 'Done' };
+const STATUS_WORDS = { new: 'New', seen: 'Seen', in_progress: 'In progress', waiting: 'Waiting for your reply', done: 'Done' };
+const TEAM_STATUS = { ...STATUS_WORDS, waiting: 'Waiting for client' };
 const dateOnly = (iso) => {
   const ms = Date.parse(iso || '');
   return Number.isFinite(ms) ? new Date(ms).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '';
 };
 
 function myRequests(list) {
-  const rows = (list?.requests || []).filter((item) => item.kind === 'change').slice(0, 6);
-  if (!rows.length) return null;
-  return h('div', { class: 'my-requests' },
-    h('h3', {}, 'What you have asked for'),
-    h('ul', { class: 'request-list' }, rows.map((item) => h('li', { class: 'request-card' },
-      h('p', { class: 'note' }, `${dateOnly(item.createdAt)} · ${STATUS_WORDS[item.status] || item.status}`),
-      h('p', {}, item.body),
-      (item.files || []).length ? h('p', { class: 'note' }, `${item.files.length} file${item.files.length === 1 ? '' : 's'} attached`) : null))));
+  if (!list?.requests?.length) return h('p', { class: 'note' }, 'Your conversations will appear here.');
+  return h('div', { class: 'my-requests' }, h('h3', {}, 'Your conversations'),
+    h('ul', { class: 'request-list' }, list.requests.map(threadCard)));
+}
+
+function threadCard(item) {
+  const team = getSession()?.isTeam;
+  const note = h('p', { class: item.replySaved ? 'message good' : 'message', role: 'status' }, item.replySaved ? 'Reply saved in this conversation.' : '');
+  const draft = state.replyDrafts[item.id] || { body: '', clientId: '' };
+  const input = h('textarea', { rows: 3, maxlength: 4000, 'aria-label': 'Your reply', value: draft.body,
+    onInput: event => { state.replyDrafts[item.id] = { body: event.target.value, clientId: '' }; } });
+  const timeline = h('ol', { class: 'thread-timeline', 'aria-label': 'Conversation' },
+    h('li', {}, h('p', { class: 'note' }, `Original request · ${fmtWhen(Date.parse(item.createdAt))}`), h('p', { class: 'request-body' }, item.body)),
+    (item.messages || []).map(message => h('li', { class: message.role === 'team' ? 'from-team' : 'from-client' },
+      h('p', { class: 'note' }, `${message.role === 'team' ? 'Forever Gold' : 'Client'} · ${fmtWhen(Date.parse(message.createdAt))}`),
+      h('p', { class: 'request-body' }, message.body))));
+  const send = h('button', { type: 'submit', class: 'btn btn-gold' }, 'Send reply');
+  const form = h('form', { onSubmit: async event => {
+    event.preventDefault();
+    if (!input.value.trim()) { note.textContent = 'Write a reply first.'; input.focus(); return; }
+    const pending = state.replyDrafts[item.id] || { body: input.value, clientId: '' };
+    if (!pending.clientId) pending.clientId = globalThis.crypto?.randomUUID?.() || `reply_${Date.now()}_${Math.random().toString(36).slice(2)}`;
+    state.replyDrafts[item.id] = pending;
+    send.disabled = true; state.saving += 1;
+    try {
+      const result = await api().requestReply({ id: item.id, body: pending.body, clientId: pending.clientId }, getSession().token);
+      delete state.replyDrafts[item.id];
+      const updated = result.requests.find(row => row.id === item.id);
+      if (updated) shell.replaceWith(threadCard({ ...updated, replySaved: true }));
+    } catch (error) { note.textContent = error.message; send.disabled = false; }
+    finally { state.saving -= 1; }
+  } }, h('label', {}, 'Reply in this conversation', input), send,
+    h('p', { class: 'note' }, 'Replies are saved here in the CRM. They do not send an email or use another monthly change.'), note);
+  const status = h('select', { 'aria-label': 'Request status', onChange: async event => {
+    const control = event.currentTarget; control.disabled = true; state.saving += 1;
+    try { await api().requestStatus({ id: item.id, status: control.value }, getSession().token); item.status = control.value; statusText.textContent = TEAM_STATUS[item.status]; }
+    catch (error) { note.textContent = error.message; control.value = item.status; }
+    finally { control.disabled = false; state.saving -= 1; }
+  } }, Object.entries(TEAM_STATUS).map(([value,label]) => h('option', { value, selected: item.status === value }, label)));
+  const statusText = h('span', { class: 'pill' }, (team ? TEAM_STATUS : STATUS_WORDS)[item.status] || item.status);
+  const unread = h('span', { class: 'pill unread', hidden: !item.unread }, `${item.unread || 0} unread`);
+  const details = h('details', { open: Boolean(state.openThreads[item.id]), onToggle: async event => {
+    const opened = event.currentTarget.open;
+    state.openThreads[item.id] = opened;
+    const concealed = event.currentTarget.parentElement?.closest('details:not([open])');
+    if (opened && !concealed && item.unread && api().requestRead) {
+      try { await api().requestRead({ id: item.id, through: item.latestMessageId || 0 }, getSession().token); item.unread = 0; unread.hidden = true;
+        const ownerHome = currentParts()[0] === 'team';
+        const list = ownerHome ? state.inbox : state.requestCache[item.business];
+        const saved = list?.requests?.find(row => row.id === item.id);
+        if (saved) saved.unread = 0;
+        const navLink = document.querySelector('.section-nav a[href$="?section=messages"]');
+        if (navLink && list) navLink.textContent = (ownerHome ? 'Messages' : 'Messages & requests') + (list.requests.some(row => row.unread) ? ' · unread' : ''); }
+      catch (error) { note.textContent = 'Read status did not save. Your conversation is still here.'; }
+    }
+  } }, h('summary', {}, 'Open conversation', unread), timeline,
+    ...(item.files || []).map(file => h('button', { class: 'text-btn', type: 'button', onClick: () => downloadFile(file, note) }, `Download ${file.name}`)),
+    team && h('label', {}, 'Progress', status), api().requestReply && form);
+  const shell = h('li', { class: 'request-card' },
+    h('h3', {}, team ? (item.businessName || item.business) : (item.kind === 'ads' ? 'Ad request' : 'Website change')),
+    h('p', { class: 'note' }, `${item.kind === 'ads' ? 'Ad request' : 'Website change'} · Updated ${fmtWhen(Date.parse(item.updatedAt || item.createdAt))}`),
+    statusText,
+    team && h('p', { class: 'note' }, item.emailStatus === 'sent' ? 'Initial email notification sent.' : item.emailStatus === 'not_needed' ? 'No email notification requested.' : 'Saved in CRM. Initial email notification was not sent.'),
+    details);
+  return shell;
 }
 
 function fileInput() {
@@ -1176,7 +1244,7 @@ function changePanel(slug, token, brand) {
   if (typeof api().requests !== 'function' || typeof api().sendRequest !== 'function') return null;
   const message = h('p', { class: 'message', role: 'status' });
   const counter = h('p', { class: 'note', id: 'change-left' }, 'Checking how many changes are left...');
-  const text = h('textarea', { id: 'change-body', name: 'body', rows: 5, maxlength: 4000 });
+  const text = h('textarea', { id: 'change-body', name: 'body', rows: 4, maxlength: 4000, value: state.requestDrafts[slug] || '', onInput: event => { state.requestDrafts[slug] = event.target.value; } });
   const files = fileInput();
   const submit = h('button', { class: 'btn btn-gold', type: 'submit' }, 'Send this change');
   const history = h('div', {});
@@ -1188,6 +1256,7 @@ function changePanel(slug, token, brand) {
     submit.disabled = Boolean(full);
     text.disabled = Boolean(full);
     files.disabled = Boolean(full);
+    state.requestCache[slug] = result;
     history.replaceChildren(...[myRequests(result)].filter(Boolean));
   };
   const form = h('form', {
@@ -1211,14 +1280,16 @@ function changePanel(slug, token, brand) {
       body.set('body', text.value.trim());
       body.set('business', slug);
       for (const file of files.files || []) body.append('file', file);
-      submit.disabled = true;
+      if (submit.disabled) return;
+      submit.disabled = true; state.saving += 1;
       submit.textContent = files.files?.length ? 'Uploading...' : 'Sending...';
       try {
         const result = await api().sendRequest(token, body);
         text.value = '';
+        delete state.requestDrafts[slug];
         files.value = '';
         message.className = 'message good';
-        message.textContent = 'Sent. Forever Gold has it.';
+        message.textContent = result.requests?.find(item => item.id === result.id)?.emailStatus === 'sent' ? 'Saved in the CRM. Email notification sent.' : 'Saved in the CRM. Email notification was not confirmed; replies and progress will appear here.';
         submit.disabled = false;
         showCount(result);
       } catch (error) {
@@ -1226,6 +1297,7 @@ function changePanel(slug, token, brand) {
         message.textContent = error.message;
         submit.disabled = false;
       }
+      state.saving -= 1;
       submit.textContent = 'Send this change';
     },
   },
@@ -1237,13 +1309,13 @@ function changePanel(slug, token, brand) {
   message);
   files.id = 'change-files';
   api().requests(token, slug).then(showCount).catch(() => {
-    counter.textContent = '';
+    counter.textContent = 'Could not load your request history. Refresh to try again.';
   });
   return h('section', { class: 'panel change-panel', 'aria-labelledby': 'change-title' },
-    h('h2', { id: 'change-title', tabindex: '-1' }, 'What would you like to change?'),
-    h('p', { class: 'note' }, 'Three changes a month. Forever Gold reads every one.'),
-    form,
-    history);
+    h('h2', { id: 'change-title', tabindex: '-1' }, 'Messages & requests'),
+    h('p', { class: 'note' }, 'Start a website change below, or reply to an existing conversation. Three new changes per month.'),
+    history,
+    h('details', { class: 'new-request', open: Boolean(state.requestDrafts[slug]) }, h('summary', {}, state.requestDrafts[slug] ? 'Continue your draft request' : 'Start a new website change'), form));
 }
 
 function adsAsk(slug, token, brand) {
@@ -1282,7 +1354,8 @@ function adsAsk(slug, token, brand) {
       message.textContent = problem;
       return;
     }
-    sendBtn.disabled = true;
+    if (sendBtn.disabled) return;
+    sendBtn.disabled = true; state.saving += 1;
     const body = new FormData();
     body.set('kind', 'ads');
     body.set('answer', answer);
@@ -1302,7 +1375,7 @@ function adsAsk(slug, token, brand) {
       message.className = 'message';
       message.textContent = error.message;
     }
-    sendBtn.disabled = false;
+    sendBtn.disabled = false; state.saving -= 1;
   };
   box.append(
     h('label', { for: 'ads-about' }, 'What should the ads be about?', about),
@@ -1320,6 +1393,35 @@ function adsAsk(slug, token, brand) {
       h('button', { class: 'btn', type: 'button', onClick: () => send('no') }, 'Not now')),
     box,
     message);
+}
+
+const BUSINESS_SECTIONS = [['overview', 'Overview'], ['customers', 'Customers'], ['website', 'Website'], ['ads', 'Ads'], ['messages', 'Messages & requests'], ['settings', 'Settings']];
+function sectionHref(slug, section) { return `#/b/${encodeURIComponent(slug)}?section=${section}`; }
+function selectedSection() { return new URLSearchParams((location.hash || '').split('?')[1] || '').get('section') || 'overview'; }
+function sectionNav(slug, sections = BUSINESS_SECTIONS) {
+  return h('nav', { class: 'section-nav', 'aria-label': slug ? 'Business sections' : 'Owner sections' }, sections.map(([key, label]) =>
+    h('a', { href: slug ? sectionHref(slug, key) : `#/team?section=${key}`, 'aria-current': selectedSection() === key ? 'page' : null }, label + (slug && key === 'messages' && state.requestCache[slug]?.requests?.some(item => item.unread) ? ' · unread' : ''))));
+}
+function settingsPanel() {
+  return h('section', { class: 'panel' }, h('h2', {}, 'Account & support'),
+    h('p', {}, 'Need help with the CRM? Contact Forever Gold.'),
+    h('div', { class: 'save-row' }, h('a', { class: 'btn btn-gold', href: 'tel:+14066986693' }, `Call support ${HELP_PHONE}`), h('a', { class: 'btn', href: '#/password' }, 'Change password'), h('button', { class: 'btn', type: 'button', onClick: signOut }, 'Sign out')));
+}
+function businessContent(slug, data, customers, refreshList) {
+  const session = getSession();
+  const section = selectedSection();
+  if (section === 'settings') return settingsPanel();
+  if (section === 'website') return sitePanel(slug, session.token);
+  if (section === 'ads') return h('div', { class: 'section-stack' }, adsPanel(slug, session.token, refreshList || (() => {})), adsAsk(slug, session.token, state.brand));
+  if (section === 'messages') return changePanel(slug, session.token, state.brand);
+  if (section === 'customers') return customers || h('p', { class: 'empty' }, 'Customer records are not connected yet. Existing website activity and conversations are available in their sections.');
+  return h('div', { class: 'section-stack' },
+    data.connected && callNext(slug, data),
+    h('section', { class: 'panel overview-summary' }, h('h2', {}, 'At a glance'),
+      h('p', { class: 'note' }, 'Customer totals cover all recorded inquiries. Website and Ads share your selected analytics dates.'),
+      data.connected ? statsBlock(data.summary || summarize(data.leads)) : h('p', {}, 'Customer records are not connected yet. This does not mean zero customers.'),
+      h('div', { class: 'quick-links' }, [['customers','Manage customers','Follow up, book work, and record payments.'],['website','Understand website clicks','See which pages and buttons visitors use.'],['ads','Review ad results','Follow spend through to recorded outcomes.'],['messages','Talk with Forever Gold','Send a request, reply, and check progress.']].map(([key,title,copy]) => h('a', { class: 'quick-link', href: sectionHref(slug,key) }, h('strong', {}, title), h('span', {}, copy))))),
+    state.brand && websiteCard(state.brand));
 }
 
 function dashboardView(slug, data) {
@@ -1349,7 +1451,7 @@ function dashboardView(slug, data) {
       state.filter.source = event.target.value;
       refreshList();
     },
-  }, [['all', 'All sources'], ['ad', 'From an ad'], ['other', 'Other source'], ['none', 'Source not recorded']]
+  }, [['all', 'All sources'], ...Object.entries(SOURCE_LABEL)]
     .map(([value, label]) => h('option', { value, selected: state.filter.source === value }, label)));
 
   const head = h('div', { class: 'page-head' },
@@ -1376,6 +1478,7 @@ function dashboardView(slug, data) {
   const customers = h('section', { class: 'panel customers-panel', 'aria-labelledby': 'customers-title' },
     h('h2', { id: 'customers-title' }, 'Your customers'),
     statsBlock(summary),
+    h('p', { class: 'date-context' }, 'All recorded inquiries · The filters below change the customer list only.'),
     h('p', { class: 'note' }, 'Unknown means nobody has recorded it yet. It does not mean zero.'),
     h('div', { class: 'filters', role: 'group', 'aria-label': 'Which leads to show' }, chips),
     h('div', { class: 'search-row' },
@@ -1403,18 +1506,9 @@ function dashboardView(slug, data) {
       }),
       `Show ${testCount} test rows (team only, never counted)`),
     listArea);
-  // Reading order (Thomas, 2026-11-11): who to call, the live website numbers back on top where they were,
-  // then the ads, then the customer list.
-  const page = h('div', { class: 'page wrap' },
-    head,
+  const page = h('div', { class: 'page wrap' }, head,
     session?.isTeam && h('p', { class: 'view-as' }, `You are viewing as ${data.business.name}`),
-    callNext(slug, data),
-    state.brand && websiteCard(state.brand),
-    session && sitePanel(slug, session.token),
-    session && adsPanel(slug, session.token, refreshList),
-    customers,
-    session && changePanel(slug, session.token, state.brand),
-    session && adsAsk(slug, session.token, state.brand));
+    sectionNav(slug), businessContent(slug, data, customers, refreshList));
   refreshList();
   return page;
 }
@@ -1433,22 +1527,10 @@ function notConnectedView(data) {
   const session = getSession();
   const slug = data.business.slug;
   return h('div', { class: 'page wrap' },
-    h('div', { class: 'page-head' },
-      h('div', {}, h('h1', {}, data.business.name), livePill(data.fetchedAt)),
-      h('div', { class: 'page-tools' },
-        h('button', {
-          class: 'btn',
-          type: 'button',
-          onClick: () => {
-            delete state.cache[slug];
-            clearSite(slug);
-            clearAds(slug);
-            route();
-          },
-        }, 'Refresh'),
-        h('button', { class: 'text-btn', type: 'button', onClick: signOut }, 'Sign out'))),
-    session && sitePanel(slug, session.token),
-    h('p', { class: 'empty' }, `Your records are not connected yet. This does not mean you have no customers. Call ${HELP_PHONE} with any questions.`));
+    h('div', { class: 'page-head' }, h('div', {}, h('h1', {}, data.business.name), livePill(data.fetchedAt)),
+      h('div', { class: 'page-tools' }, session?.isTeam && h('a', { class: 'btn', href: '#/team' }, 'All businesses'),
+        h('button', { class: 'btn', type: 'button', onClick: () => { delete state.cache[slug]; clearSite(slug); clearAds(slug); route(); } }, 'Refresh'))),
+    sectionNav(slug), businessContent(slug, data));
 }
 
 async function loadBusinessData(slug, ticket) {
@@ -1457,7 +1539,9 @@ async function loadBusinessData(slug, ticket) {
     go(`#/sign-in/${encodeURIComponent(slug)}`);
     return null;
   }
+  const requestJob = typeof api().requests === 'function' ? api().requests(session.token, slug).then(list => { if (ticket === state.ticket) state.requestCache[slug] = list; }).catch(() => null) : Promise.resolve();
   const siteJob = requestSite(slug, session.token, state.siteRange).catch(() => null);
+  await requestJob;
   await ensureBrand(slug);
   const siteReady = Promise.race([
     siteJob,
@@ -1744,7 +1828,7 @@ function ownerTotals(businesses) {
       statBox('Booked', countOrNull(sumKnown(summaries.map((summary) => stageOf(summary, 'booked'))))),
       statBox('Paid', countOrNull(sumKnown(summaries.map((summary) => stageOf(summary, 'paid'))))),
       statBox('Money collected', moneyOrNull(sumKnown(summaries.map((summary) => summary.collected?.total)))),
-      statBox('Website visitors', sites.length ? countOrNull(sumKnown(sites.map((site) => site.people))) : null, sites.length ? `last 7 days, ${sites.length} site${sites.length === 1 ? '' : 's'}` : 'No site counted yet')),
+      statBox('Website browsers', sites.length ? countOrNull(sumKnown(sites.map((site) => site.people))) : null, sites.length ? `last 7 days, ${sites.length} site${sites.length === 1 ? '' : 's'}` : 'No site counted yet')),
     h('p', { class: 'note' }, `Customer numbers come from ${summaries.length} of ${businesses.length} businesses with records connected. Unknown means nobody has recorded it yet.`),
   ];
 }
@@ -1820,14 +1904,14 @@ function rankCard(row) {
     h('div', { class: 'rank-head' },
       h('p', { class: 'rank-place', 'aria-label': ranked ? `Rank ${row.rank}` : 'Unranked' }, ranked ? String(row.rank) : '-'),
       h('h3', {}, row.name)),
-    h('p', { class: 'rank-rate' }, ranked ? `${row.per100} per 100 visitors` : 'Unranked'),
+    h('p', { class: 'rank-rate' }, ranked ? `${row.per100} actions per 100 browsers` : 'Unranked'),
     h('p', { class: 'note' }, ranked
       ? `All time: ${row.allTimePer100 === null || row.allTimePer100 === undefined ? 'Unknown' : `${row.allTimePer100} per 100`}`
       : (row.viewers === 0 ? 'Tracker is on, no visitors in 30 days.' : 'No tracker data yet.')),
-    h('p', {}, `Visitors ${known(row.viewers)} · Submits ${known(row.submits)} · Call Now ${known(row.calls)}`),
+    h('p', {}, `Browsers ${known(row.viewers)} · Submit attempts ${known(row.submits)} · Call Now ${known(row.calls)}`),
     row.thin && h('p', { class: 'note' }, 'Thin: under 30 visitors, so this can swing a lot.'),
     row.biggest && h('p', {}, `Most tapped: ${row.biggest.label} (${count(row.biggest.hits)})`),
-    row.aside && h('p', {}, `Most tapped besides Call Now and Submit: ${row.aside.label} (${count(row.aside.hits)})`),
+    row.aside && aside !== top && h('p', {}, `Most tapped besides Call Now and Submit: ${row.aside.label} (${count(row.aside.hits)})`),
     h('a', { href: `#/b/${encodeURIComponent(row.slug)}` }, 'Open their CRM'));
 }
 
@@ -1840,8 +1924,8 @@ function rankBoard(board) {
     return String(a.name || '').localeCompare(String(b.name || ''));
   });
   return h('section', { class: 'panel rank-board', 'aria-labelledby': 'rank-title' },
-    h('h2', { id: 'rank-title' }, 'Website rank'),
-    h('p', { class: 'note' }, 'Best = (form submits + Call Now taps) per visitor, last 30 days. Only you see this.'),
+    h('h2', { id: 'rank-title' }, 'Website contact activity'),
+    h('p', { class: 'note' }, 'Last 30 days: form submit attempts + call taps per 100 browser IDs. Repeat actions count, so scores can exceed 100. This measures activity, not conversion, completed calls, or delivered inquiries. Only the team sees this.'),
     rows.length
       ? h('ol', { class: 'rank-list' }, rows.map(rankCard))
       : h('p', { class: 'note' }, 'No sites to rank yet.'),
@@ -1853,6 +1937,7 @@ function rankBoard(board) {
 }
 
 async function downloadFile(file, note) {
+  if (window.CRM_DEMO) { note.textContent = 'Sample attachments are not downloaded in the demo.'; return; }
   try {
     const session = getSession();
     const response = await fetch(`${API_BASE}/api/requests/file?id=${encodeURIComponent(file.id)}`, {
@@ -1871,45 +1956,13 @@ async function downloadFile(file, note) {
 }
 
 function requestInbox(list) {
-  if (!list) return null;
-  const rows = list.requests || [];
-  const open = rows.filter((item) => item.status !== 'done');
-  const done = rows.filter((item) => item.status === 'done');
-  const card = (item) => {
-    const note = h('p', { class: 'message', role: 'status' });
-    const setStatus = (status) => async (event) => {
-      event.currentTarget.disabled = true;
-      try {
-        await api().requestStatus({ id: item.id, status }, getSession().token);
-        route();
-      } catch (error) {
-        note.textContent = error.message;
-        event.currentTarget.disabled = false;
-      }
-    };
-    const what = item.kind === 'ads' ? `Ads: ${item.answer === 'no' ? 'not now' : 'yes'}` : 'Website change';
-    const mail = item.emailStatus === 'sent' ? 'Emailed you' : (item.emailStatus === 'not_needed' ? 'No email needed' : 'Email not sent');
-    return h('li', { class: 'request-card panel' },
-      h('p', { class: 'request-top' }, h('strong', {}, item.businessName || item.business), ` · ${what}`),
-      h('p', { class: 'note' }, [dateOnly(item.createdAt), item.email, mail, TEAM_STATUS[item.status] || item.status].filter(Boolean).join(' · ')),
-      h('p', { class: 'request-body' }, item.body),
-      item.website ? h('p', {}, h('a', { href: item.website, target: '_blank', rel: 'noopener' }, siteLabel(item.website))) : null,
-      ...(item.files || []).map((file) => h('p', {}, h('button', {
-        class: 'text-btn',
-        type: 'button',
-        onClick: () => downloadFile(file, note),
-      }, `Download ${file.name}`))),
-      typeof api().requestStatus === 'function' && item.status !== 'done' && h('div', { class: 'save-row' },
-        item.status === 'new' && h('button', { class: 'btn', type: 'button', onClick: setStatus('seen') }, 'Mark seen'),
-        h('button', { class: 'btn', type: 'button', onClick: setStatus('done') }, 'Mark done')),
-      note);
-  };
-  return h('section', { class: 'panel request-inbox', 'aria-labelledby': 'inbox-title' },
-    h('h2', { id: 'inbox-title' }, `Requests${open.length ? ` (${open.length} open)` : ''}`),
-    open.length ? h('ul', { class: 'request-list' }, open.map(card)) : h('p', { class: 'note' }, 'Nothing open.'),
-    done.length ? h('details', { class: 'request-done' },
-      h('summary', {}, `Done (${done.length})`),
-      h('ul', { class: 'request-list' }, done.slice(0, 30).map(card))) : null);
+  if (!list || list.error) return h('p', { class: 'message', role: 'alert' }, 'Conversations could not load. Refresh to try again; this does not mean the inbox is empty.');
+  const rows = [...(list.requests || [])].sort((a,b) => (b.unread || 0) - (a.unread || 0) || String(b.updatedAt || b.createdAt).localeCompare(a.updatedAt || a.createdAt));
+  const open = rows.filter(item => item.status !== 'done');
+  const done = rows.filter(item => item.status === 'done');
+  return h('section', { class: 'panel request-inbox' }, h('h2', {}, `Messages & requests (${open.length} open)`),
+    open.length ? h('ul', { class: 'request-list' }, open.map(threadCard)) : h('p', { class: 'note' }, 'No open conversations.'),
+    done.length && h('details', {}, h('summary', {}, `Completed (${done.length})`), h('ul', { class: 'request-list' }, done.map(threadCard))));
 }
 
 function peoplePanel(board, businesses) {
@@ -1964,11 +2017,15 @@ function teamView(data) {
       h('div', { class: 'page-tools' },
         h('button', { class: 'btn', type: 'button', onClick: () => route() }, 'Refresh'),
         h('button', { class: 'text-btn', type: 'button', onClick: signOut }, 'Sign out'))),
-    requestInbox(state.inbox),
-    rankBoard(state.rank),
-    peoplePanel(state.rank, data.businesses),
-    h('section', { class: 'owner-board', 'aria-label': 'Every business together' }, ownerTotals(data.businesses)),
-    h('ul', { class: 'team-grid' }, attentionOrder(data.businesses).map(teamCard)));
+    sectionNav(null, [['overview', 'Overview'], ['activity', 'Website activity'], ['messages', `Messages${state.inbox?.requests?.some(item => item.unread) ? ' · unread' : ''}`], ['people', 'People'], ['settings', 'Settings']]),
+    selectedSection() === 'messages' ? requestInbox(state.inbox) :
+      selectedSection() === 'activity' ? (rankBoard(state.rank) || h('p', { class: 'message' }, 'Website activity could not load. Refresh to retry.')) :
+      selectedSection() === 'people' ? (state.rank ? peoplePanel(state.rank, data.businesses) : h('p', { class: 'message' }, 'People could not load. Refresh to retry.')) :
+      selectedSection() === 'settings' ? settingsPanel() :
+      h('div', { class: 'section-stack' },
+        h('p', { class: 'date-context' }, 'Customer totals: all recorded inquiries · Website summaries: last 7 days'),
+        h('section', { class: 'owner-board', 'aria-label': 'Every business together' }, ownerTotals(data.businesses)),
+        h('ul', { class: 'team-grid' }, attentionOrder(data.businesses).map(teamCard))));
 }
 
 async function renderTeam(ticket) {
@@ -1991,7 +2048,7 @@ async function renderTeam(ticket) {
     clearTheme();
     for (const business of data.businesses) requestSite(business.slug, session.token, '7d').catch(() => null);
     state.teamData = data;
-    state.prints.team = printOf(data.businesses);
+    state.prints.team = printOf([data.businesses, rank, inbox]);
     show(teamView(data));
   } catch (error) {
     if (ticket !== state.ticket) return;
@@ -2004,7 +2061,7 @@ async function renderTeam(ticket) {
 const printOf = (value) => JSON.stringify(value === undefined ? null : value, (key, inner) => (key === 'fetchedAt' ? undefined : inner));
 
 function currentParts() {
-  return (location.hash || '').replace(/^#\/?/, '').split('/').map((part) => {
+  return (location.hash || '').split('?')[0].replace(/^#\/?/, '').split('/').map((part) => {
     try {
       return decodeURIComponent(part);
     } catch {
@@ -2020,7 +2077,9 @@ function stampLive(fetchedAt) {
 
 // Someone is mid-task: saving, typing, or touched the page moments ago. A live redraw waits for the next tick.
 function busy(ignoreQuiet) {
-  if (state.saving > 0) return true;
+  if (state.saving > 0 || Object.values(state.replyDrafts).some(draft => draft.body) || Object.values(state.requestDrafts).some(Boolean)) return true;
+  if ([...document.querySelectorAll('input[type=file]')].some(input => input.files?.length)) return true;
+  if (document.querySelector('#ads-about')?.closest('div')?.hidden === false) return true;
   if (!ignoreQuiet && Date.now() - state.lastTouch < QUIET_MS) return true;
   const active = document.activeElement;
   return Boolean(active && /^(INPUT|SELECT|TEXTAREA)$/.test(active.tagName || ''));
@@ -2035,9 +2094,10 @@ export async function liveTick(ignoreQuiet = false) {
   const ticket = state.ticket;
   try {
     if (parts[0] === 'team' && parts.length === 1 && session.isTeam) {
-      const data = await api().overview(session.token);
+      const [data, rank, inbox] = await Promise.all([api().overview(session.token), api().rank?.(session.token).catch(() => null), api().requests?.(session.token).catch(() => ({ error: true }))]);
       if (ticket !== state.ticket || busy(ignoreQuiet)) return;
-      const print = printOf(data.businesses);
+      const print = printOf([data.businesses, rank, inbox]);
+      state.rank = rank; state.inbox = inbox;
       if (print === state.prints.team) {
         stampLive(data.fetchedAt);
         return;
@@ -2052,15 +2112,17 @@ export async function liveTick(ignoreQuiet = false) {
     const slug = parts[1];
     const before = state.cache[slug];
     if (!before) return;
-    const [data, site, ads] = await Promise.all([
+    const [data, site, ads, requests] = await Promise.all([
       api().leads(slug, session.token),
       typeof api().site === 'function' ? requestSite(slug, session.token, state.siteRange, true).catch(() => null) : null,
       before.connected && typeof api().ads === 'function' ? api().ads(slug, state.adsRange, session.token).catch(() => null) : null,
+      api().requests?.(session.token, slug).catch(() => ({ error: true })),
     ]);
     if (ticket !== state.ticket || busy(ignoreQuiet)) return;
     if (ads) state.adsCache[`${slug}:${state.adsRange}`] = { board: ads, at: Date.now() };
     const key = `b:${slug}`;
-    const boards = printOf([site, ads]);
+    if (requests && !requests.error) state.requestCache[slug] = requests;
+    const boards = printOf([site, ads, requests]);
     const leadsChanged = printOf([data.leads, data.summary, data.connected]) !== printOf([before.leads, before.summary, before.connected]);
     const boardsChanged = state.prints[key] !== undefined && state.prints[key] !== boards;
     state.prints[key] = boards;
