@@ -679,7 +679,8 @@ html[data-theme="client"] .pill.wait.late { color: var(--theme-ink); background:
 .section-nav a { display: flex; align-items: center; justify-content: center; min-height: 48px; padding: 10px 14px; border-radius: 7px; color: var(--silver-200); text-decoration: none; font-weight: 600; line-height: 1.3; }
 .section-nav a[aria-current="page"] { background: var(--gold-500); color: var(--black-950); }
 .section-nav a:hover { box-shadow: inset 0 0 0 1px currentColor; }
-.section-stack { display: grid; gap: 20px; }
+.section-stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
+.section-stack > *, .ad-card, .ad-facts > div { min-width: 0; }
 .date-context { font-size: .9rem; color: var(--silver-200); padding: 12px 0; }
 .page .note { padding-block: 10px; font-size: .9rem; line-height: 1.6; }
 .quick-links { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 20px; }
