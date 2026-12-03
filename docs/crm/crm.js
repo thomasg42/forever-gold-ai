@@ -1911,7 +1911,7 @@ function rankCard(row) {
     h('p', {}, `Browsers ${known(row.viewers)} · Submit attempts ${known(row.submits)} · Call Now ${known(row.calls)}`),
     row.thin && h('p', { class: 'note' }, 'Thin: under 30 visitors, so this can swing a lot.'),
     row.biggest && h('p', {}, `Most tapped: ${row.biggest.label} (${count(row.biggest.hits)})`),
-    row.aside && aside !== top && h('p', {}, `Most tapped besides Call Now and Submit: ${row.aside.label} (${count(row.aside.hits)})`),
+    row.aside && (row.aside.label !== row.biggest?.label || row.aside.kind !== row.biggest?.kind) && h('p', {}, `Most tapped besides Call Now and Submit: ${row.aside.label} (${count(row.aside.hits)})`),
     h('a', { href: `#/b/${encodeURIComponent(row.slug)}` }, 'Open their CRM'));
 }
 
@@ -1962,7 +1962,7 @@ function requestInbox(list) {
   const done = rows.filter(item => item.status === 'done');
   return h('section', { class: 'panel request-inbox' }, h('h2', {}, `Messages & requests (${open.length} open)`),
     open.length ? h('ul', { class: 'request-list' }, open.map(threadCard)) : h('p', { class: 'note' }, 'No open conversations.'),
-    done.length && h('details', {}, h('summary', {}, `Completed (${done.length})`), h('ul', { class: 'request-list' }, done.map(threadCard))));
+    done.length > 0 && h('details', {}, h('summary', {}, `Completed (${done.length})`), h('ul', { class: 'request-list' }, done.map(threadCard))));
 }
 
 function peoplePanel(board, businesses) {
