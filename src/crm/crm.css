@@ -718,3 +718,12 @@ html[data-theme="client"] .page .note, html[data-theme="client"] .tap-where { op
 .site-panel .stats.taps-more { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .page .site-panel h2::before, .page .ads-panel h2::before { display: none; }
 @media (max-width: 600px) { .site-panel .stats, .site-panel .stats.taps-more { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* Keep account controls together, below the daily business actions. */
+.business-head { margin-bottom: 8px; }
+.account-tools { display: flex; justify-content: flex-end; gap: 8px; align-items: center; margin-top: 8px; }
+.account-tools .text-btn { min-height: 48px; display: inline-flex; align-items: center; justify-content: center; padding: 10px 14px; }
+.ad-facts small { display: block; line-height: 1.45; color: var(--silver-400); font-size: .82rem; margin-top: 5px; }
+@media (max-width: 600px) { .account-tools { justify-content: flex-start; } }
+
+@media (min-width: 960px) { .ad-facts { grid-template-columns: repeat(5, minmax(0, 1fr)); } }

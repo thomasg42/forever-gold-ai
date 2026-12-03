@@ -731,6 +731,15 @@ html[data-theme="client"] .page .note, html[data-theme="client"] .tap-where { op
 .page .site-panel h2::before, .page .ads-panel h2::before { display: none; }
 @media (max-width: 600px) { .site-panel .stats, .site-panel .stats.taps-more { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
+/* Keep account controls together, below the daily business actions. */
+.business-head { margin-bottom: 8px; }
+.account-tools { display: flex; justify-content: flex-end; gap: 8px; align-items: center; margin-top: 8px; }
+.account-tools .text-btn { min-height: 48px; display: inline-flex; align-items: center; justify-content: center; padding: 10px 14px; }
+.ad-facts small { display: block; line-height: 1.45; color: var(--silver-400); font-size: .82rem; margin-top: 5px; }
+@media (max-width: 600px) { .account-tools { justify-content: flex-start; } }
+
+@media (min-width: 960px) { .ad-facts { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+
 </style>
 </head>
 <body>
@@ -1363,7 +1372,7 @@ function validateChanges(changes) {
       await later();
       const sample = SITES[slug];
       if (!sample) return { collecting: false, seen: false, fetchedAt: new Date().toISOString() };
-      return { ...sample, locationSince: '2026-11-26', taps: sample.taps.map((tap,i) => i === 2 ? tap : { ...tap, legacy: false, page: '/', spot: tap.spot || 'Services', destination: tap.opens ? tap.page : tap.kind === 'call' ? 'Phone dialer' : 'On this page' }), fetchedAt: new Date().toISOString(), range: { key: range || '7d', since: range === 'today' ? '2026-12-02' : range === 'month' ? '2026-12-01' : range === 'all' ? '' : '2026-11-26', until: '2026-12-02' } };
+      return { ...sample, locationSince: '2026-11-26', taps: sample.taps.map((tap,i) => i === 2 ? tap : { ...tap, legacy: false, page: '/', spot: tap.spot || 'Services', destination: tap.opens ? tap.page : tap.kind === 'call' ? 'Phone dialer' : 'On this page' }), fetchedAt: new Date().toISOString(), range: { key: range || '7d', since: range === 'today' ? '2026-12-02' : range === 'month' ? '2026-12-01' : range === 'all' ? '' : range === '30d' ? '2026-11-03' : '2026-11-26', until: '2026-12-02' } };
     },
     add: async (input) => {
       await later();
@@ -1388,7 +1397,8 @@ function validateChanges(changes) {
       const spend = 86.4;
       return {
         connected: true,
-        range: { key: range, since: range === 'today' ? '2026-12-02' : range === 'month' ? '2026-12-01' : range === '7d' ? '2026-11-26' : '2026-11-04', until: '2026-12-02' },
+        range: { key: range, since: range === 'today' ? '2026-12-02' : range === 'month' ? '2026-12-01' : range === '7d' ? '2026-11-26' : range === '30d' ? '2026-11-03' : '2026-11-04', until: '2026-12-02' },
+        websiteActions: { callTaps: 8, formAttempts: 3, pageLoads: 176, since: '2026-11-26', partial: true },
         totals: { spend, impressions: 8412, reach: 3120, clicks: 301, linkClicks: 214, landingPageViews: 176, metaLeads: fromAds.length, callTaps: null },
         forms: { total: real.length, fromAds: fromAds.length, reportedAds: real.filter(l => l.sourceKind === 'reported-ad').length, social: real.filter(l => l.sourceKind === 'social').length, unknown: real.filter(l => l.sourceKind === 'none').length, otherSource: real.filter(l => l.sourceKind === 'other').length, addedByHand: real.filter(isAddedByHand).length },
         funnel: { booked: stage('booked').count, completed: stage('completed').count, paid: stage('paid').count, notRecorded: stage('paid').notRecorded, bookedNotRecorded: stage('booked').notRecorded, paidNotRecorded: stage('paid').notRecorded },
@@ -1396,7 +1406,7 @@ function validateChanges(changes) {
         potential: sum.potential.total,
         costs: { perLinkClick: 0.4, perForm: fromAds.length ? Math.round((spend / fromAds.length) * 100) / 100 : null, perPaidCustomer: stage('paid').count ? Math.round((spend / stage('paid').count) * 100) / 100 : null },
         backPerDollar: null,
-        ads: [{ adId: '2000000001', name: 'Sample Ad 3', spend: 71.2, impressions: 7000, reach: 2800, clicks: 260, linkClicks: 190, landingPageViews: 160, metaLeads: fromAds.length, callTaps: 8, forms: fromAds.length, booked: stage('booked').count, paid: stage('paid').count, collected: sum.collected.total, potential: sum.potential.total, costPerForm: null }],
+        ads: [{ websiteActions: { callTaps: 8, formAttempts: 3 }, adId: '2000000001', name: 'Sample Ad 3', spend: 71.2, impressions: 7000, reach: 2800, clicks: 260, linkClicks: 190, landingPageViews: 160, metaLeads: fromAds.length, callTaps: 8, forms: fromAds.length, booked: stage('booked').count, paid: stage('paid').count, collected: sum.collected.total, potential: sum.potential.total, costPerForm: null }],
         formsWithoutAdId: 0,
         alerts: [{ kind: 'overspend', text: "Today's ad spend is $11.40, over the $10 daily limit." }],
       };
@@ -1501,8 +1511,8 @@ const state = {
   openThreads: {},
   requestCache: {},
   filter: { view: 'follow', source: 'all', q: '', showTests: false },
-  adsRange: '7d',
-  siteRange: '7d',
+  adsRange: '30d',
+  siteRange: '30d',
   siteCache: {},
   adsCache: {},
   adNames: {},
@@ -1710,7 +1720,7 @@ function telHref(phone) {
 }
 const safeMail = (email) => (/^[^\s@<>"']+@[^\s@<>"']+\.[^\s@<>"']+$/.test(email || '') ? `mailto:${email}` : null);
 
-const SOURCE_LABEL = { ad: 'Tracked ad', 'reported-ad': 'Reported ad (unverified)', social: 'Social referral (paid unknown)', other: 'Other source', none: 'Source not recorded' };
+const SOURCE_LABEL = { ad: 'Tracked ad', 'reported-ad': 'Reported ad (unverified)', social: 'Social referral', other: 'Other source', none: 'Source not recorded' };
 
 function errorBox(error, retry) {
   return h('div', { class: 'page wrap' },
@@ -2033,7 +2043,7 @@ function statBox(label, value, note, extra) {
   const known = value !== null && value !== undefined;
   return h('div', { class: 'stat' },
     h('dt', {}, label),
-    h('dd', { class: known ? null : 'unknown' }, known ? value : 'Unknown'),
+    h('dd', { class: known ? null : 'unknown' }, known ? value : 'Not available'),
     note && h('small', {}, note),
     extra || null);
 }
@@ -2041,23 +2051,22 @@ function statBox(label, value, note, extra) {
 // The share of inquiries that reached a step. Shown only when every inquiry has that step recorded,
 // because a blank is not a no and would make the rate look worse than it is.
 function stageRate(stage, inquiries) {
-  if (!inquiries || stage.key === 'inquiries' || stage.count === null || stage.notRecorded) return null;
-  return h('span', { class: 'rate' }, `${Math.round((stage.count / inquiries) * 100)}% of inquiries`);
+  if (stage.key === 'inquiries') return null;
+  return h('span', { class: 'rate' }, inquiries ? `${percent(stage.count || 0, inquiries)} of inquiries recorded` : '0% · No inquiries yet');
 }
 
 function statsBlock(summary) {
-  const notRecorded = (count) => (count ? `${count} not recorded` : null);
-  const moneyNote = (item) => (item.recorded ? `from ${item.recorded} lead${item.recorded === 1 ? '' : 's'}` : 'none recorded yet');
-  const money = (item) => (item.total === null ? null : fmtMoney(item.total));
-  const inquiries = summary.stages[0]?.count || 0;
+  const pending = n => n ? `${n} need an update` : 'Recorded results';
+  const moneyNote = item => `Recorded total · ${item.recorded || 0} customer amounts entered`;
+  const inquiries = summary.total || 0;
   return [
     h('dl', { class: 'stats funnel', 'aria-label': 'Where your leads stand' },
-      summary.stages.map((stage) => statBox(stage.label, stage.count, notRecorded(stage.notRecorded), stageRate(stage, inquiries)))),
+      summary.stages.map(stage => statBox(stage.label, count(stage.count || 0), pending(stage.notRecorded), stageRate(stage, inquiries)))),
     h('dl', { class: 'stats money', 'aria-label': 'Money recorded' },
-      statBox('Potential money', money(summary.potential), summary.potential.recorded ? `on ${summary.potential.recorded} open lead${summary.potential.recorded === 1 ? '' : 's'}` : 'Add an amount on a lead'),
-      statBox('Money collected', money(summary.collected), moneyNote(summary.collected)),
-      statBox('Job costs', money(summary.directCosts), moneyNote(summary.directCosts)),
-      statBox('Other costs', money(summary.otherCosts), moneyNote(summary.otherCosts))),
+      statBox('Potential money', fmtMoney(summary.potential.total || 0), moneyNote(summary.potential)),
+      statBox('Money collected', fmtMoney(summary.collected.total || 0), moneyNote(summary.collected)),
+      statBox('Job costs', fmtMoney(summary.directCosts.total || 0), moneyNote(summary.directCosts)),
+      statBox('Other costs', fmtMoney(summary.otherCosts.total || 0), moneyNote(summary.otherCosts))),
   ];
 }
 
@@ -2185,44 +2194,50 @@ function renderList(container, slug, data) {
 }
 
 // ---------- Ad numbers ----------
-const AD_RANGES = [['today', 'Today'], ['7d', 'Last 7 days'], ['month', 'This month'], ['launch', 'All available']];
-const count = (value) => value === null || value === undefined ? 'Unknown' : new Intl.NumberFormat('en-US').format(value);
+const AD_RANGES = [['today', 'Today'], ['7d', 'Last 7 days'], ['30d', 'Last 30 days'], ['month', 'This month'], ['launch', 'All available']];
+const count = (value) => value === null || value === undefined ? 'Not available' : new Intl.NumberFormat('en-US').format(value);
 const moneyOr = (value, fallback) => (value === null || value === undefined ? fallback : fmtMoney(value));
 
+const percent = (value, total) => total > 0 && value != null ? `${new Intl.NumberFormat('en-US', { maximumFractionDigits: 1 }).format(value / total * 100)}%` : '0%';
+const recordedCount = value => count(value ?? 0);
+const recordedMoney = value => fmtMoney(value ?? 0);
+
 function adCard(ad) {
+  const metric = (label, value, note) => h('div', {}, h('dt', {}, label), h('dd', {}, value), note && h('small', {}, note));
   return h('li', { class: 'ad-card' },
     h('h3', {}, ad.name),
+    ad.metricsUnavailable && h('p', { class: 'note' }, 'Meta has not returned metrics for this ad in these dates.'),
     h('dl', { class: 'ad-facts' },
-      h('div', {}, h('dt', {}, 'Spent'), h('dd', {}, moneyOr(ad.spend, 'Unknown'))),
-      h('div', {}, h('dt', {}, 'Link clicks'), h('dd', {}, known(ad.linkClicks))),
-      h('div', {}, h('dt', {}, 'Page views'), h('dd', {}, known(ad.landingPageViews))),
-      h('div', {}, h('dt', {}, 'Inquiries'), h('dd', {}, count(ad.forms))),
-      h('div', {}, h('dt', {}, 'Booked'), h('dd', {}, ad.booked === null ? 'Unknown' : count(ad.booked))),
-      h('div', {}, h('dt', {}, 'Paid'), h('dd', {}, ad.paid === null ? 'Unknown' : count(ad.paid))),
-      h('div', {}, h('dt', {}, 'Potential'), h('dd', {}, moneyOr(ad.potential, 'Unknown'))),
-      h('div', {}, h('dt', {}, 'Collected'), h('dd', {}, moneyOr(ad.collected, 'Unknown')))));
+      metric('Spent', moneyOr(ad.spend, 'No report')),
+      metric('Link clicks', known(ad.linkClicks)),
+      metric('Click-through rate', ad.metricsUnavailable ? 'No report' : percent(ad.linkClicks, ad.impressions), ad.impressions ? 'Link clicks ÷ times shown' : 'No impressions recorded yet'),
+      metric('Page views', known(ad.landingPageViews)),
+      metric('Website call taps', recordedCount(ad.websiteActions?.callTaps), 'Recorded with this ad ID'),
+      metric('Inquiries', recordedCount(ad.forms), 'Received with this ad ID'),
+      metric('Booked', recordedCount(ad.booked), ad.bookedNotRecorded ? `${ad.bookedNotRecorded} need an update` : 'Recorded results'),
+      metric('Paid', recordedCount(ad.paid), ad.paidNotRecorded ? `${ad.paidNotRecorded} need an update` : 'Recorded results'),
+      metric('Potential', recordedMoney(ad.potential), 'Recorded amounts'),
+      metric('Collected', recordedMoney(ad.collected), 'Recorded amounts')));
 }
 
 // The whole story in one line: dollars in, customers, dollars back. Meta knows the first two links,
-// only the owner's records know the rest, so an unrecorded link says Unknown instead of zero.
+// the rest displays recorded totals, with missing outcome updates explained below.
 function moneyChain(board) {
   const { totals, forms, funnel } = board;
-  const known = (value, show) => (value === null || value === undefined ? 'Unknown' : show(value));
   const links = [
     ['Ad spend', fmtMoney(totals.spend), 'meta'],
     ['Link clicks', count(totals.linkClicks), 'meta'],
-    ['Tracked ad inquiries', count(forms.fromAds), 'records'],
-    ['Booked', known(funnel.booked, count), 'records'],
-    ['Paying', known(funnel.paid, count), 'records'],
-    ['Collected', known(board.collected, fmtMoney), 'records'],
+    ['Tracked ad inquiries', recordedCount(forms.fromAds), 'records'],
+    ['Booked', recordedCount(funnel.booked), 'records'],
+    ['Paid', recordedCount(funnel.paid), 'records'],
+    ['Collected', recordedMoney(board.collected), 'records'],
   ];
   return h('div', { class: 'chain-wrap' },
     h('ol', { class: 'chain', 'aria-label': 'From ad dollars to money collected' },
-      links.map(([label, value, from]) => h('li', { class: `chain-link ${from}${value === 'Unknown' ? ' unknown' : ''}` },
-        h('span', { class: 'chain-label' }, label),
-        h('strong', { class: 'chain-value' }, value)))),
-    h('p', { class: 'chain-verdict' }, board.backPerDollar === null || board.backPerDollar === undefined
-      ? 'Collections per $1 stays unknown until collections are recorded for every tracked ad inquiry and refunds are resolved.'
+      links.map(([label, value, from]) => h('li', { class: `chain-link ${from}` },
+        h('span', { class: 'chain-label' }, label), h('strong', { class: 'chain-value' }, value)))),
+    h('p', { class: 'chain-verdict' }, board.backPerDollar == null
+      ? 'Bookings, payments and money show recorded totals. A zero means none recorded yet; update customer results to complete the picture.'
       : `${fmtMoney(board.backPerDollar)} in recorded gross collections per $1 spent. This is not profit.`));
 }
 
@@ -2247,32 +2262,43 @@ function pixelBlock(pixel) {
 
 function adsBoard(board) {
   const { totals, forms, funnel, costs } = board;
-  const missing = n => n ? `${n} not recorded` : null;
+  const actions = board.websiteActions || {};
+  const pending = n => n ? `${n} need an update` : 'Recorded results';
+  const resultRate = (value, total) => total ? `${percent(value || 0, total)} of tracked ad inquiries recorded` : '0% · No tracked ad inquiries yet';
+  const slug = currentParts()[1];
   return [
-    (board.alerts || []).length > 0 && h('ul', { class: 'alerts', 'aria-label': 'Alerts' }, board.alerts.map((alert) => h('li', { class: 'message' }, alert.text))),
+    (board.alerts || []).length > 0 && h('ul', { class: 'alerts', 'aria-label': 'Alerts' }, board.alerts.map(alert => h('li', { class: 'message' }, alert.text))),
     moneyChain(board),
-    h('h3', { class: 'board-title' }, 'From Meta'),
+    h('h3', { class: 'board-title' }, 'Clicks & engagement'),
     h('dl', { class: 'stats' },
       statBox('Ad spend', fmtMoney(totals.spend)),
       statBox('Times shown', count(totals.impressions)),
-      statBox('Reach', count(totals.reach)),
-      statBox('Link clicks', count(totals.linkClicks), moneyOr(costs.perLinkClick, null) && `${fmtMoney(costs.perLinkClick)} per click`),
-      statBox('Page views', count(totals.landingPageViews)),
-      statBox('Ad call taps', totals.callTaps == null ? null : count(totals.callTaps), 'Only a verified call event counts; generic conversions do not.')),
+      statBox('People reached', count(totals.reach)),
+      statBox('Link clicks', count(totals.linkClicks), totals.linkClicks ? `${fmtMoney(costs.perLinkClick || 0)} per click` : 'No link clicks in these dates'),
+      statBox('Click-through rate', percent(totals.linkClicks, totals.impressions), totals.impressions ? 'Link clicks ÷ times shown' : 'No impressions in these dates'),
+      statBox('Landing page views', count(totals.landingPageViews), totals.linkClicks ? `${percent(totals.landingPageViews, totals.linkClicks)} of link clicks` : 'No link clicks in these dates'),
+      statBox('Website call taps from ads', recordedCount(actions.callTaps), 'Recorded from visits with an ad ID; not completed calls'),
+      statBox('Form attempts from ads', recordedCount(actions.formAttempts), 'Recorded browser submits; received inquiries appear below')),
+    h('p', { class: 'note' }, `Website call taps and form attempts use the explicit ad ID for up to 30 minutes in the same tab. ${actions.since ? `Collection started ${fmtDay(actions.since)}${actions.partial ? '; older days in this range are not covered' : ''}.` : 'Collection starts with the next tracked website visit; older actions cannot be recovered.'} These use America/Denver dates and are separate from Meta attribution.`),
     ...(board.pixel ? pixelBlock(board.pixel) : []),
-    h('h3', { class: 'board-title' }, 'From your records'),
+    h('h3', { class: 'board-title' }, 'Recorded customer results'),
     h('dl', { class: 'stats' },
-      statBox('Inquiries in these dates', count(forms.total), `${count(forms.fromAds)} tracked ad · ${count(forms.reportedAds || 0)} reported ad · ${count(forms.social || 0)} social · ${count(forms.otherSource || 0)} other · ${count(forms.unknown || 0)} unknown`),
-      statBox('Cost per ad inquiry', moneyOr(costs.perForm, 'None yet')),
-      statBox('Booked from ads', funnel.booked === null ? null : count(funnel.booked), missing(funnel.bookedNotRecorded)),
-      statBox('Paying from ads', funnel.paid === null ? null : count(funnel.paid), missing(funnel.paidNotRecorded ?? funnel.notRecorded)),
-      statBox('Cost per paying customer', costs.perPaidCustomer === null ? null : fmtMoney(costs.perPaidCustomer)),
-      statBox('Potential money from ads', moneyOr(board.potential, null)),
-      statBox('Collected from ads', moneyOr(board.collected, null), board.backPerDollar === null ? null : `${fmtMoney(board.backPerDollar)} back per $1 of ads`)),
+      statBox('Inquiries in these dates', count(forms.total), `${count(forms.fromAds)} tracked ad · ${count(forms.reportedAds || 0)} reported ad · ${count(forms.social || 0)} social · ${count(forms.otherSource || 0)} other · ${count(forms.unknown || 0)} without source`),
+      statBox('Cost per ad inquiry', recordedMoney(costs.perForm), forms.fromAds ? 'Spend ÷ received ad inquiries' : 'No tracked ad inquiries yet'),
+      statBox('Booked from ads', recordedCount(funnel.booked), pending(funnel.bookedNotRecorded), h('span', { class: 'rate' }, resultRate(funnel.booked, forms.fromAds))),
+      statBox('Paid from ads', recordedCount(funnel.paid), pending(funnel.paidNotRecorded ?? funnel.notRecorded), h('span', { class: 'rate' }, resultRate(funnel.paid, forms.fromAds))),
+      statBox('Cost per paying customer', recordedMoney(costs.perPaidCustomer), costs.perPaidCustomer == null ? 'Not calculated until payment results are complete' : 'Spend ÷ recorded paying customers'),
+      statBox('Potential money from ads', recordedMoney(board.potential), 'Recorded open-customer amounts'),
+      statBox('Collected from ads', recordedMoney(board.collected), `${board.collectionCoverage?.recorded || 0} customer amounts entered`)),
+    h('a', { class: 'btn', href: sectionHref(slug, 'customers'), onClick: () => { state.filter.view = 'all'; } }, 'Update bookings & payments'),
+    h('p', { class: 'note' }, 'Open a customer, choose their booking and payment status, enter actual amounts, then Save. Clicks are automatic; customer outcomes need this update. Empty fields stay empty until saved.'),
     board.formsWithoutAdId > 0 && h('p', { class: 'note' }, `${board.formsWithoutAdId} came from an ad but do not say which one, so they are not in the ad by ad list.`),
     board.ads.length > 0 && h('h3', { class: 'board-title' }, 'Ad by ad'),
     board.ads.length > 0 && h('ul', { class: 'ad-list' }, board.ads.map(adCard)),
-    h('p', { class: 'note' }, 'Spend and clicks come from Meta. Customer outcomes use inquiries received in these dates, even if payment came later. Collections are gross recorded amounts, not profit or cash received during the selected dates. Social referrals and customer-reported ads are shown separately from tracked ads.'),
+    !board.ads.length && h('p', { class: 'note' }, 'No ads returned for these dates. Choose All available to see earlier activity.'),
+    (board.websiteActionAds || []).length > 0 && h('details', {}, h('summary', {}, 'Website actions without a matching Meta ad'),
+      h('ul', {}, board.websiteActionAds.map(ad => h('li', {}, `Ad ${ad.adId}: ${recordedCount(ad.callTaps)} call taps, ${recordedCount(ad.formAttempts)} form attempts. No matching Meta report in these dates.`)))),
+    h('p', { class: 'note' }, 'Spend and clicks come from Meta. Customer outcomes use inquiries received in these dates, even if payment came later. Collections are recorded amounts, not profit or cash received during the selected dates. Recorded percentages may increase as results are updated.'),
   ];
 }
 
@@ -2324,7 +2350,7 @@ function adsPanel(slug, token, onNames) {
 }
 
 // ---------- Website numbers ----------
-const SITE_RANGES = [['today', 'Today'], ['7d', 'Last 7 days'], ['month', 'This month'], ['all', 'All available']];
+const SITE_RANGES = [['today', 'Today'], ['7d', 'Last 7 days'], ['30d', 'Last 30 days'], ['month', 'This month'], ['all', 'All available']];
 
 function syncMark() {
   return h('span', { class: 'sync-mark', role: 'status', 'aria-label': 'Syncing' });
@@ -2334,10 +2360,10 @@ function waitingSite() {
   return [
     h('p', { class: 'note sync-line' }, syncMark(), ' Syncing with your website.'),
     h('dl', { class: 'stats' },
-      statBox('Viewed', syncMark(), 'People who opened the site'),
-      statBox('Started a form', syncMark(), 'Filled in, then left without submit'),
-      statBox('Hit submit', syncMark(), 'The tap. It still has to reach the owner.'),
-      statBox('Call button', syncMark(), 'A tap. This does not show whether the owner answered.')),
+      statBox('Unique browsers', syncMark(), 'One browser ID; not necessarily one person'),
+      statBox('Left an unfinished form', syncMark(), 'Entered a field, then left without submitting'),
+      statBox('Form submit attempts', syncMark(), 'Check Customers for received inquiries'),
+      statBox('Call taps', syncMark(), 'A tap. This does not show whether the owner answered.')),
     h('h3', { class: 'board-title' }, 'Where people clicked'),
     h('p', { class: 'note sync-line' }, syncMark(), ' Syncing'),
     h('h3', { class: 'board-title' }, 'Form attempt details'),
@@ -2459,14 +2485,14 @@ function siteBoard(board) {
       statBox('Form submit attempts', count(board.forms), 'The browser submitted. Check Customers for received inquiries.'),
       statBox('Call taps', count(board.calls), 'A tap. This does not show whether the owner answered.')),
     biggestLines(board),
-    // Before the every-button counter, emails, texts and outside links were never counted: Unknown, not zero.
+    // Earlier tracking gaps are unavailable; they are not recorded zero events.
     h('dl', { class: 'stats taps-more' },
       statBox('Email taps', full ? count(board.emails) : null, 'Opens their email app'),
       statBox('Text taps', full ? count(board.texts) : null, 'Opens their messages'),
       statBox('Outside links', full ? count(board.outbound) : null, 'Left for another site')),
     h('h3', { class: 'board-title' }, 'Where people clicked'),
     trackerNote(board.tracker),
-    h('p', { class: 'note' }, `Each row names the control, its page and section, and what it opens. Repeated taps count again.${board.locationSince ? ` Detailed locations available since ${fmtDay(board.locationSince)}.` : ' Detailed locations begin with the next tracker update.'} Older origin details cannot be recovered.${board.partialCoverage ? ' This range includes dates before full tracking; extended totals are unknown.' : ''}`),
+    h('p', { class: 'note' }, `Each row names the control, its page and section, and what it opens. Repeated taps count again.${board.locationSince ? ` Detailed locations available since ${fmtDay(board.locationSince)}.` : ' Detailed locations begin with the next tracker update.'} Older origin details cannot be recovered.${board.partialCoverage ? ' This range includes dates before full tracking; extended totals are unavailable for those dates.' : ''}`),
     tapList(board),
     board.depth && h('h3', { class: 'board-title' }, 'Scroll depth'),
     board.depth && h('dl', { class: 'stats depth' },
@@ -2836,12 +2862,27 @@ function businessContent(slug, data, customers, refreshList) {
   if (section === 'messages') return changePanel(slug, session.token, state.brand);
   if (section === 'customers') return customers || h('p', { class: 'empty' }, 'Customer records are not connected yet. Existing website activity and conversations are available in their sections.');
   return h('div', { class: 'section-stack' },
+    adsPanel(slug, session.token, refreshList || (() => {})),
     data.connected && callNext(slug, data),
-    h('section', { class: 'panel overview-summary' }, h('h2', {}, 'At a glance'),
+    h('section', { class: 'panel overview-summary' }, h('h2', {}, 'Customer results'),
       h('p', { class: 'note' }, 'Customer totals cover all recorded inquiries. Website and Ads share your selected analytics dates.'),
       data.connected ? statsBlock(data.summary || summarize(data.leads)) : h('p', {}, 'Customer records are not connected yet. This does not mean zero customers.'),
       h('div', { class: 'quick-links' }, [['customers','Manage customers','Follow up, book work, and record payments.'],['website','Understand website clicks','See which pages and buttons visitors use.'],['ads','Review ad results','Follow spend through to recorded outcomes.'],['messages','Talk with Forever Gold','Send a request, reply, and check progress.']].map(([key,title,copy]) => h('a', { class: 'quick-link', href: sectionHref(slug,key) }, h('strong', {}, title), h('span', {}, copy))))),
     state.brand && websiteCard(state.brand));
+}
+
+function businessHeader(slug, data) {
+  const session = getSession();
+  return h('div', { class: 'business-head' },
+    h('div', { class: 'page-head' }, h('div', {}, h('h1', {}, data.business.name),
+      data.fetchedAt && h('p', { class: 'fetched' }, `Updated ${fmtWhen(Date.parse(data.fetchedAt))}`), livePill(data.fetchedAt)),
+      h('div', { class: 'page-tools' },
+        data.connected && h('a', { class: 'btn btn-gold', href: `#/b/${encodeURIComponent(slug)}/add` }, 'Add a customer'),
+        session?.isTeam && h('a', { class: 'btn', href: '#/team' }, 'All businesses'),
+        h('button', { class: 'btn', type: 'button', onClick: () => { delete state.cache[slug]; clearSite(slug); clearAds(slug); route(); } }, 'Refresh'))),
+    h('div', { class: 'account-tools', 'aria-label': 'Your account' },
+      h('a', { class: 'text-btn', href: '#/password' }, 'Password'),
+      h('button', { class: 'text-btn', type: 'button', onClick: signOut }, 'Sign out')));
 }
 
 function dashboardView(slug, data) {
@@ -2874,32 +2915,13 @@ function dashboardView(slug, data) {
   }, [['all', 'All sources'], ...Object.entries(SOURCE_LABEL)]
     .map(([value, label]) => h('option', { value, selected: state.filter.source === value }, label)));
 
-  const head = h('div', { class: 'page-head' },
-    h('div', {},
-      h('h1', {}, data.business.name),
-      h('p', { class: 'fetched' }, data.fetchedAt ? `Updated ${fmtWhen(Date.parse(data.fetchedAt))}` : ''),
-      livePill(data.fetchedAt)),
-    h('div', { class: 'page-tools' },
-      h('a', { class: 'btn btn-gold', href: `#/b/${encodeURIComponent(slug)}/add` }, 'Add a customer'),
-      session?.isTeam && h('a', { class: 'btn', href: '#/team' }, 'All businesses'),
-      h('button', {
-        class: 'btn',
-        type: 'button',
-        onClick: () => {
-          delete state.cache[slug];
-          clearSite(slug);
-          clearAds(slug);
-          route();
-        },
-      }, 'Refresh'),
-      h('a', { class: 'text-btn', href: '#/password' }, 'Password'),
-      h('button', { class: 'text-btn', type: 'button', onClick: signOut }, 'Sign out')));
+  const head = businessHeader(slug, data);
 
   const customers = h('section', { class: 'panel customers-panel', 'aria-labelledby': 'customers-title' },
     h('h2', { id: 'customers-title' }, 'Your customers'),
     statsBlock(summary),
     h('p', { class: 'date-context' }, 'All recorded inquiries · The filters below change the customer list only.'),
-    h('p', { class: 'note' }, 'Unknown means nobody has recorded it yet. It does not mean zero.'),
+    h('p', { class: 'note' }, 'Totals show recorded results. A zero means none recorded yet; choose a customer below to update bookings, payments and amounts.'),
     h('div', { class: 'filters', role: 'group', 'aria-label': 'Which leads to show' }, chips),
     h('div', { class: 'search-row' },
       h('label', { for: 'search' }, 'Search',
@@ -2927,7 +2949,7 @@ function dashboardView(slug, data) {
       `Show ${testCount} test rows (team only, never counted)`),
     listArea);
   const page = h('div', { class: 'page wrap' }, head,
-    session?.isTeam && h('p', { class: 'view-as' }, `You are viewing as ${data.business.name}`),
+    session?.isTeam && h('p', { class: 'view-as' }, `Owner preview: ${data.business.name}. Clients see only their own business.`),
     sectionNav(slug), businessContent(slug, data, customers, refreshList));
   refreshList();
   return page;
@@ -2944,12 +2966,9 @@ function livePill(fetchedAt) {
 }
 
 function notConnectedView(data) {
-  const session = getSession();
   const slug = data.business.slug;
-  return h('div', { class: 'page wrap' },
-    h('div', { class: 'page-head' }, h('div', {}, h('h1', {}, data.business.name), livePill(data.fetchedAt)),
-      h('div', { class: 'page-tools' }, session?.isTeam && h('a', { class: 'btn', href: '#/team' }, 'All businesses'),
-        h('button', { class: 'btn', type: 'button', onClick: () => { delete state.cache[slug]; clearSite(slug); clearAds(slug); route(); } }, 'Refresh'))),
+  return h('div', { class: 'page wrap' }, businessHeader(slug, data),
+    getSession()?.isTeam && h('p', { class: 'view-as' }, `Owner preview: ${data.business.name}. Clients see only their own business.`),
     sectionNav(slug), businessContent(slug, data));
 }
 
@@ -3045,7 +3064,7 @@ function outcomeForm(slug, data, lead) {
         options.map((option) => h('option', { value: option, selected: option === value }, option))));
   };
   const moneyFor = (field) => h('label', { for: field }, OUTCOME_LABELS[field],
-    h('input', { id: field, name: field, type: 'text', inputmode: 'decimal', autocomplete: 'off', placeholder: 'Not recorded', value: currentValue(field), onInput: (event) => note(field, event.target.value) }));
+    h('input', { id: field, name: field, type: 'text', inputmode: 'decimal', autocomplete: 'off', placeholder: '0.00', value: currentValue(field), onInput: (event) => note(field, event.target.value) }));
 
   discard.addEventListener('click', () => {
     delete state.drafts[lead.key];
@@ -3234,8 +3253,8 @@ const sumKnown = (values) => {
   const known = values.filter((value) => value !== null && value !== undefined);
   return known.length ? known.reduce((total, value) => total + value, 0) : null;
 };
-const countOrNull = (value) => (value === null || value === undefined ? null : count(value));
-const moneyOrNull = (value) => (value === null || value === undefined ? null : fmtMoney(value));
+const countOrNull = value => recordedCount(value);
+const moneyOrNull = value => recordedMoney(value);
 const stageOf = (summary, key) => summary?.stages?.find((stage) => stage.key === key)?.count ?? null;
 
 function ownerTotals(businesses) {
@@ -3249,12 +3268,12 @@ function ownerTotals(businesses) {
       statBox('Paid', countOrNull(sumKnown(summaries.map((summary) => stageOf(summary, 'paid'))))),
       statBox('Money collected', moneyOrNull(sumKnown(summaries.map((summary) => summary.collected?.total)))),
       statBox('Website browsers', sites.length ? countOrNull(sumKnown(sites.map((site) => site.people))) : null, sites.length ? `last 7 days, ${sites.length} site${sites.length === 1 ? '' : 's'}` : 'No site counted yet')),
-    h('p', { class: 'note' }, `Customer numbers come from ${summaries.length} of ${businesses.length} businesses with records connected. Unknown means nobody has recorded it yet.`),
+    h('p', { class: 'note' }, `Customer numbers come from ${summaries.length} of ${businesses.length} businesses with records connected. Totals show recorded results; zeros mean none recorded yet.`),
   ];
 }
 
 function miniStats(summary) {
-  return h('dl', { class: 'stats mini', 'aria-label': 'At a glance' },
+  return h('dl', { class: 'stats mini', 'aria-label': 'Customer results' },
     statBox('Inquiries', countOrNull(summary.total)),
     statBox('Waiting on a call', countOrNull(summary.needsFollowUp)),
     statBox('Booked', countOrNull(stageOf(summary, 'booked'))),
@@ -3316,7 +3335,7 @@ function attentionOrder(businesses) {
     .map(({ business }) => business);
 }
 
-const known = (value) => (value === null || value === undefined ? 'Unknown' : count(value));
+const known = value => value == null ? 'No report' : count(value);
 
 function rankCard(row) {
   const ranked = row.status === 'ranked' && row.per100 !== null && row.per100 !== undefined;
@@ -3326,7 +3345,7 @@ function rankCard(row) {
       h('h3', {}, row.name)),
     h('p', { class: 'rank-rate' }, ranked ? `${row.per100} actions per 100 browsers` : 'Unranked'),
     h('p', { class: 'note' }, ranked
-      ? `All time: ${row.allTimePer100 === null || row.allTimePer100 === undefined ? 'Unknown' : `${row.allTimePer100} per 100`}`
+      ? `All time: ${row.allTimePer100 === null || row.allTimePer100 === undefined ? 'No report' : `${row.allTimePer100} per 100`}`
       : (row.viewers === 0 ? 'Tracker is on, no visitors in 30 days.' : 'No tracker data yet.')),
     h('p', {}, `Browsers ${known(row.viewers)} · Submit attempts ${known(row.submits)} · Call Now ${known(row.calls)}`),
     row.thin && h('p', { class: 'note' }, 'Thin: under 30 visitors, so this can swing a lot.'),
