@@ -44,7 +44,7 @@ function grams(text) {
 }
 function htmlFiles() {
   // The client portal is private and noindex on purpose, so the public page rules skip it. It has its own test below.
-  return walk(docs).filter((f) => f.endsWith('.html') && !relPosix(docs, f).startsWith('crm/'));
+  return walk(docs).filter((f) => f.endsWith('.html') && !relPosix(docs, f).startsWith('crm/') && !relPosix(docs, f).startsWith('prints/'));
 }
 function lum(hex) {
   const n = hex.replace('#', '');
@@ -695,4 +695,12 @@ test('your own brain: page, home section, real picture, IRS source, and the scro
   assert.equal(brainProgress(-500, 800), 1);
   assert.ok(brainProgress(520, 800) > 0.4 && brainProgress(520, 800) < 0.6);
   assert.equal(brainProgress(10, 0), 1);
+});
+
+test('Forever Gold Prints page: separate Etsy shop page, skipped by the FGA page rules', () => {
+  const html = readFileSync(join(docs, 'prints/index.html'), 'utf8');
+  assert.match(html, /<title>Forever Gold Prints/);
+  assert.match(html, /Digital art for your walls\. Instant download\./);
+  assert.match(html, /href="https:\/\/www\.etsy\.com\/shop\/ForeverGoldPrints"[^>]*>Shop Now</);
+  assert.doesNotMatch(html, /<form/);
 });

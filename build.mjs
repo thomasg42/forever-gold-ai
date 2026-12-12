@@ -42,6 +42,8 @@ mkdirSync(OUT, { recursive: true });
 copyDir(assetSrc, join(OUT, 'assets'));
 // Forever Gold CRM: static client portal, copied as is. It never goes through the page template, so it gets no pixel.
 copyDir(join(here, 'src/crm'), join(OUT, 'crm'));
+// Forever Gold Prints: static Etsy shop page, copied as is.
+copyDir(join(here, 'src/prints'), join(OUT, 'prints'));
 
 const browserConfig = {
   dev,
