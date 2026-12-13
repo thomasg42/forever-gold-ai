@@ -681,6 +681,11 @@ ${pageHead('Privacy', 'Privacy', 'What the forms collect, why we ask, and how te
   <p>This site uses the Meta Pixel so we can see which Facebook and Instagram ads bring visitors and requests. It records page visits, and whether a form was sent or a call, text, or booking link was tapped. We do not add your form answers to what it sends. Meta may set cookies under its own data policy. You can limit ad tracking in your Facebook and Instagram ad settings or block cookies in your browser.</p>
   <h2>Talking to Goldie</h2>
   <p>Goldie is Forever Gold AI's AI voice assistant. She runs on ElevenLabs. If you tap her button and talk, your voice is processed and the conversation is recorded and transcribed so Thomas gets a summary. If you book a meeting, your name, email and phone number go to Thomas's calendar and email. Please do not share payment details or other sensitive information with her.</p>
+  <h2>Our Pinterest tool</h2>
+  <p>Forever Gold Prints Autoposter is our own tool for promoting the Forever Gold Prints Etsy shop on Pinterest. It connects only to our own Pinterest business account, after the account owner approves it on Pinterest. It never connects to anyone else's account.</p>
+  <p>It asks Pinterest for four permissions: to see and create boards, and to see and create Pins. It uses them to keep one public board, "Forever Gold Prints", and to post Pins of our own artwork with our titles, descriptions and links to our Etsy listings.</p>
+  <p>It keeps the access and refresh tokens Pinterest issues, the board's name and ID, and a log of the Pins it posted so it never posts the same one twice. These stay in private files on our own computer and our private server. We never sell or share them. The tool does not collect anything about people who see, save or click our Pins.</p>
+  <p>The account owner can remove the tool's access at any time in Pinterest's settings. When the connection ends, we delete the stored tokens.</p>
   <h2>How to reach Thomas</h2>
   <p>Call or text <a href="${ctx.tel}">${esc(ctx.SITE.phone.display)}</a>. You can also use the contact form on this site.</p>
   <p><a href="${ctx.link('sms-terms')}">SMS terms</a></p>
