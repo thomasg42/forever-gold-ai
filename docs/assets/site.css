@@ -155,6 +155,10 @@ form input[type="checkbox"], form input[type="radio"] {
 .choices { border: 0; padding: 0; display: grid; gap: 8px; }
 .choice { border: 1px solid var(--gold-600); padding: 12px; min-height: 48px; }
 form[data-lead] { position: relative; background: var(--ivory); color: var(--ink); padding: 18px; }
+.name-row { display: grid; gap: 0 12px; }
+@media (min-width: 420px) { .name-row { grid-template-columns: 1fr 1fr; } }
+form[data-lead] input:not([type="checkbox"]):not([type="radio"]) { font-size: 16px; }
+form[data-lead] button[type="submit"] { width: 100%; min-height: 52px; }
 form[data-lead] .btn-ghost { color: var(--ink); border-color: var(--gold-800); }
 .form-layout, .contact-grid, .about-grid { display: grid; gap: 24px; }
 .numbers-layout { display: block; }

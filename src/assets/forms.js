@@ -44,8 +44,17 @@ function field(form, name) {
   return first.value || '';
 }
 
+// Checkboxes count when ticked; a hidden input counts when it carries a value (set from ?need=).
 function checkedValues(form, name) {
-  return [...form.querySelectorAll(`[name="${name}"]`)].filter(isChecked).map((el) => el.value);
+  return [...form.querySelectorAll(`[name="${name}"]`)]
+    .filter((el) => (el.type === 'checkbox' || el.type === 'radio' ? isChecked(el) : Boolean(el.value)))
+    .map((el) => el.value);
+}
+
+// First + last when the form splits the name (2026-12-13); the older single `name` field still works.
+function fullName(form) {
+  const split = [field(form, 'firstName').trim(), field(form, 'lastName').trim()].filter(Boolean).join(' ');
+  return split || field(form, 'name').trim();
 }
 
 export function stageForTeam(teamSize) {
@@ -65,7 +74,9 @@ export function readForm(form) {
   const kind = field(form, 'type') || form.getAttribute('data-form') || 'contact';
   return {
     form: kind === 'audit' || kind === 'call' || kind === 'contact' ? kind : 'contact',
-    name: field(form, 'name').trim(),
+    name: fullName(form),
+    firstName: field(form, 'firstName').trim(),
+    lastName: field(form, 'lastName').trim(),
     phone: field(form, 'phone').trim(),
     email: field(form, 'email').trim(),
     business: field(form, 'business').trim(),
@@ -85,19 +96,14 @@ export function readForm(form) {
 
 export function smsText(payload) {
   const calc = payload.calc;
+  const needs = payload.needs || [];
   return [
     'Hi Thomas, this is a Forever Gold AI website request.',
     `Form: ${payload.form}`,
     `Name: ${payload.name}`,
-    `Phone: ${payload.phone}`,
     `Email: ${payload.email}`,
-    `Business: ${payload.business}`,
-    `Industry: ${payload.industry}`,
-    `Team size: ${payload.teamSize}`,
-    `Stage: ${payload.stage}`,
-    `Needs: ${payload.needs.join(', ')}`,
-    `Reach me by: ${payload.contactPref}`,
-    `Notes: ${payload.notes}`,
+    `Phone: ${payload.phone}`,
+    ...(needs.length ? [`Needs: ${needs.join(', ')}`] : []),
     `Text consent: ${payload.smsConsent ? 'yes' : 'no'}`,
     `Yearly leak: ${calc && calc.leakYearly != null ? calc.leakYearly : ''}`,
     `Hours back: ${calc && calc.hoursYearly != null ? calc.hoursYearly : ''}`,
@@ -114,30 +120,32 @@ function phoneOk(value) {
 }
 
 function emailOk(value) {
-  const v = String(value || '').trim();
-  if (!v) return true;
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(value || '').trim());
 }
 
+// Same order as the fields on the page: first name, last name, email, phone.
 function problems(form) {
-  const name = field(form, 'name').trim();
-  const phone = field(form, 'phone').trim();
-  const email = field(form, 'email').trim();
-  const notes = field(form, 'notes').trim();
-  const contact = form.getAttribute('data-form') === 'contact';
   const issues = [];
-  if (!name) issues.push('Add your name.');
-  if (!phoneOk(phone)) issues.push('Add a phone number with at least 10 digits.');
-  if (!emailOk(email)) issues.push('Check the email or leave it blank.');
-  if (contact && !notes) issues.push('Add a message.');
+  if (form.querySelector('[name="firstName"]')) {
+    if (!field(form, 'firstName').trim()) issues.push('Add your first name.');
+    if (!field(form, 'lastName').trim()) issues.push('Add your last name.');
+  } else if (!field(form, 'name').trim()) {
+    issues.push('Add your name.');
+  }
+  if (!emailOk(field(form, 'email'))) issues.push('Add an email like name@example.com.');
+  if (!phoneOk(field(form, 'phone'))) issues.push('Add a phone number with at least 10 digits.');
   return issues;
 }
 
 export function applyPrefill(form, search) {
   const params = new URLSearchParams(String(search || '').replace(/^\?/, ''));
   const type = params.get('type');
-  if (type === 'audit' || type === 'call') {
+  if ((type === 'audit' || type === 'call') && form.getAttribute('data-form') !== 'contact') {
     form.querySelectorAll('[name="type"]').forEach((el) => {
+      if (el.type === 'hidden') {
+        el.value = type;
+        return;
+      }
       const on = el.value === type;
       el.checked = on;
       if (on) el.setAttribute('checked', '');
@@ -147,9 +155,12 @@ export function applyPrefill(form, search) {
   const box = NEED_TO_BOX[params.get('need') || ''];
   if (box) {
     const input = form.querySelector(`[name="needs"][value="${box}"]`);
+    const hidden = form.querySelector('input[type="hidden"][name="needs"]');
     if (input) {
       input.checked = true;
       input.setAttribute('checked', '');
+    } else if (hidden) {
+      hidden.value = box;
     }
   }
   const leak = form.querySelector('[name="leakYearly"]');
@@ -221,16 +232,6 @@ export function bootForms(doc, config = {}, opts = {}) {
     const thanks = form.querySelector('[data-thanks]');
     const error = form.querySelector('[data-error]');
     const sms = form.querySelector('[data-sms]');
-    const team = form.querySelector('[name="teamSize"]');
-    const echo = form.querySelector('[data-stage-echo]');
-    const paintStage = () => {
-      if (!echo || !team) return;
-      const stage = stageForTeam(team.value);
-      echo.hidden = !stage;
-      echo.textContent = stage ? `Stage: ${stage}` : '';
-    };
-    if (team) team.addEventListener('change', paintStage);
-    paintStage();
 
     form.addEventListener('submit', async (event) => {
       event.preventDefault();

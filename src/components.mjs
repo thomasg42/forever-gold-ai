@@ -223,37 +223,23 @@ function resultBlock(ctx) {
   <p data-error hidden>That did not send. Your answers are still here.</p>`;
 }
 
+// Four fields, then submit (Thomas 2026-12-13): first name, last name, email, phone.
+// The lead webhook still gets `name` (first + last) and `phone`, the only two it requires.
+// The text-consent box stays optional and unchecked: it is the permission to text a lead back.
+function leadFields() {
+  return `<div class="name-row">
+    <label>First name <input name="firstName" autocomplete="given-name" autocapitalize="words" required></label>
+    <label>Last name <input name="lastName" autocomplete="family-name" autocapitalize="words" required></label>
+  </div>
+  <label>Email <input name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" required></label>
+  <label>Phone <input name="phone" type="tel" inputmode="tel" autocomplete="tel" required></label>`;
+}
+
 export function auditForm(ctx) {
-  const { SITE } = ctx;
-  const industries = SITE.industries.map((name) => `<option value="${esc(name)}">${esc(name)}</option>`).join('');
-  const teams = SITE.teamSizes.map((name) => `<option value="${esc(name)}">${esc(name)}</option>`).join('');
-  const needs = SITE.needs.map((need) =>
-    `<label class="check"><input type="checkbox" name="needs" value="${need.id}"> <span>${esc(need.label)}</span></label>`).join('');
   return `<form data-lead data-form="audit" method="post" action="">
-  <fieldset class="choices">
-    <legend>What do you want?</legend>
-    <label class="choice"><input type="radio" name="type" value="audit" checked> <span>Free AI consultant audit</span></label>
-    <label class="choice"><input type="radio" name="type" value="call"> <span>Free 15-minute call with the AI consultant</span></label>
-    ${bookLink(ctx)}
-  </fieldset>
-  <label>Name <input name="name" autocomplete="name" required></label>
-  <label>Phone <input name="phone" type="tel" autocomplete="tel" required></label>
-  <label>Email <input name="email" type="email" autocomplete="email"></label>
-  <label>Business name <input name="business" autocomplete="organization"></label>
-  <label>Industry <select name="industry"><option value="">Select one</option>${industries}</select></label>
-  <label>Team size <select name="teamSize"><option value="">Select one</option>${teams}</select></label>
-  <p data-stage-echo hidden></p>
-  <fieldset>
-    <legend>What hurts most</legend>
-    ${needs}
-  </fieldset>
-  <fieldset>
-    <legend>Reach me by</legend>
-    <label class="check"><input type="radio" name="contactPref" value="call"> <span>Call</span></label>
-    <label class="check"><input type="radio" name="contactPref" value="text"> <span>Text</span></label>
-    <label class="check"><input type="radio" name="contactPref" value="email"> <span>Email</span></label>
-  </fieldset>
-  <label>Notes <textarea name="notes" rows="4"></textarea></label>
+  <input type="hidden" name="type" value="audit">
+  ${leadFields()}
+  <input type="hidden" name="needs" value="">
   <input type="hidden" name="leakYearly" value="">
   <input type="hidden" name="hoursYearly" value="">
   ${consent(ctx)}
@@ -266,10 +252,7 @@ export function auditForm(ctx) {
 export function contactForm(ctx) {
   return `<form data-lead data-form="contact" method="post" action="">
   <input type="hidden" name="type" value="contact">
-  <label>Name <input name="name" autocomplete="name" required></label>
-  <label>Phone <input name="phone" type="tel" autocomplete="tel" required></label>
-  <label>Email <input name="email" type="email" autocomplete="email"></label>
-  <label>Message <textarea name="notes" rows="5" required></textarea></label>
+  ${leadFields()}
   <input type="hidden" name="leakYearly" value="">
   <input type="hidden" name="hoursYearly" value="">
   ${consent(ctx)}

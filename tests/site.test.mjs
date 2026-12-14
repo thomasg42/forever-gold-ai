@@ -85,20 +85,16 @@ function submitForm(form) {
   form.dispatchEvent(ev);
 }
 function fillLead(form) {
-  form.querySelector('[name="name"]').value = 'Ada Owner';
-  form.querySelector('[name="phone"]').value = '4065550144';
+  form.querySelector('[name="firstName"]').value = 'Ada';
+  form.querySelector('[name="lastName"]').value = 'Owner';
   form.querySelector('[name="email"]').value = 'ada@example.com';
-  const business = form.querySelector('[name="business"]');
-  if (business) business.value = 'North Shop';
-  const industry = form.querySelector('[name="industry"]');
-  if (industry) industry.querySelectorAll('option')[1].selected = true;
-  const team = form.querySelector('[name="teamSize"]');
-  if (team) [...team.querySelectorAll('option')].find((option) => option.value === 'Just me').selected = true;
-  const need = form.querySelector('[name="needs"]');
-  if (need) need.checked = true;
-  const pref = form.querySelector('[name="contactPref"][value="text"]');
-  if (pref) pref.checked = true;
-  form.querySelector('[name="notes"]').value = 'Calls pile up after lunch.';
+  form.querySelector('[name="phone"]').value = '4065550144';
+}
+// What a visitor can type into: everything except hidden fields, the honeypot and the consent box.
+function visibleFields(form) {
+  return [...form.querySelectorAll('input, select, textarea')]
+    .filter((el) => el.type !== 'hidden' && el.type !== 'checkbox' && !el.closest('.hp'))
+    .map((el) => el.getAttribute('name'));
 }
 
 test('docs matches a fresh production build', () => {
@@ -439,10 +435,10 @@ test('forms fall back to a prefilled text and never fake a send', async () => {
   const form = audit.querySelector('form[data-lead]');
   assert.equal(Boolean(form.querySelector('[name="smsConsent"]').checked), false);
   assert.equal(form.querySelector('[name="smsConsent"]').hasAttribute('checked'), false);
-  assert.equal(form.querySelector('[name="type"][value="audit"]').hasAttribute('checked'), true);
+  assert.equal(form.querySelector('[name="type"]').value, 'audit');
   applyPrefill(form, '?type=call&need=booking&leak=31200');
-  assert.equal(form.querySelector('[name="type"][value="call"]').checked, true);
-  assert.equal(form.querySelector('[name="needs"][value="scheduling"]').checked, true);
+  assert.equal(form.querySelector('[name="type"]').value, 'call');
+  assert.equal(form.querySelector('[name="needs"]').value, 'scheduling');
   assert.equal(form.querySelector('[name="leakYearly"]').value, '31200');
   bootForms(audit, { leadEndpoint: '', phoneE164: '+14066986693' }, { search: '', page: '/free-audit/' });
   fillLead(form);
@@ -452,7 +448,7 @@ test('forms fall back to a prefilled text and never fake a send', async () => {
   assert.equal(form.querySelector('[data-thanks]').hidden, true);
   const href = form.querySelector('[data-sms]').getAttribute('href');
   const text = decodeURIComponent(href.split('body=')[1]);
-  for (const line of ['Form: call', 'Name: Ada Owner', 'Phone: 4065550144', 'Email: ada@example.com', 'Business: North Shop', 'Team size: Just me', 'Stage: Start', 'Notes: Calls pile up after lunch.', 'Text consent: no', 'Yearly leak: 31200']) {
+  for (const line of ['Form: call', 'Name: Ada Owner', 'Email: ada@example.com', 'Phone: 4065550144', 'Needs: scheduling', 'Text consent: no', 'Yearly leak: 31200']) {
     assert.ok(text.includes(line), line);
   }
   assert.doesNotMatch(form.textContent, /Got it|Received/);
@@ -484,13 +480,13 @@ test('forms fall back to a prefilled text and never fake a send', async () => {
     },
   });
   fillLead(failForm);
-  const before = failForm.querySelector('[name="notes"]').value;
+  const before = failForm.querySelector('[name="email"]').value;
   submitForm(failForm);
   submitForm(failForm);
   assert.equal(posts, 1);
   release();
   await new Promise((resolve) => setTimeout(resolve, 20));
-  assert.equal(failForm.querySelector('[name="notes"]').value, before);
+  assert.equal(failForm.querySelector('[name="email"]').value, before);
   assert.equal(failForm.querySelector('[data-error]').hidden, false);
   assert.equal(failForm.querySelector('[data-thanks]').hidden, true);
   assert.match(failForm.querySelector('[data-error]').textContent, /did not send/);
@@ -508,6 +504,48 @@ test('forms fall back to a prefilled text and never fake a send', async () => {
   assert.equal(okForm.querySelector('[data-thanks]').hidden, false);
   assert.match(okForm.querySelector('[data-thanks]').textContent, /Sent to Thomas/);
   assert.equal(okForm.dataset.sent, '1');
+});
+
+test('every lead form asks first name, last name, email, phone, in that order, and nothing else', async () => {
+  for (const file of ['free-audit/index.html', 'contact/index.html']) {
+    const page = doc(file);
+    const forms = page.querySelectorAll('form[data-lead]');
+    assert.equal(forms.length, 1, file);
+    const form = forms[0];
+    assert.deepEqual(visibleFields(form), ['firstName', 'lastName', 'email', 'phone'], file);
+    for (const name of ['firstName', 'lastName', 'email', 'phone']) {
+      assert.equal(form.querySelector(`[name="${name}"]`).hasAttribute('required'), true, `${file} ${name}`);
+    }
+    assert.equal(form.querySelector('[name="email"]').getAttribute('type'), 'email', file);
+    assert.equal(form.querySelector('[name="phone"]').getAttribute('type'), 'tel', file);
+    assert.equal(form.querySelectorAll('select, textarea, fieldset').length, 0, file);
+    assert.equal(form.querySelectorAll('button[type="submit"]').length, 1, file);
+    // The consent box stays optional and unchecked.
+    assert.equal(form.querySelector('[name="smsConsent"]').hasAttribute('required'), false, file);
+    assert.equal(Boolean(form.querySelector('[name="smsConsent"]').checked), false, file);
+
+    // Empty submit: the first message names the first field, and nothing posts.
+    let posts = 0;
+    bootForms(page, { leadEndpoint: 'https://example.test/lead', phoneE164: '+14066986693' }, {
+      search: '', page: `/${file}`, store: null, fetch: async () => { posts += 1; return { ok: true, json: async () => ({ ok: true }) }; },
+    });
+    submitForm(form);
+    const alert = form.querySelector('[data-form-alert]');
+    assert.equal(alert.hidden, false, file);
+    assert.equal(alert.textContent, 'Add your first name.', file);
+    form.querySelector('[name="firstName"]').value = 'Ada';
+    submitForm(form);
+    assert.equal(alert.textContent, 'Add your last name.', file);
+    form.querySelector('[name="lastName"]').value = 'Owner';
+    form.querySelector('[name="email"]').value = 'not-an-email';
+    submitForm(form);
+    assert.equal(alert.textContent, 'Add an email like name@example.com.', file);
+    form.querySelector('[name="email"]').value = 'ada@example.com';
+    form.querySelector('[name="phone"]').value = '555';
+    submitForm(form);
+    assert.equal(alert.textContent, 'Add a phone number with at least 10 digits.', file);
+    assert.equal(posts, 0, file);
+  }
 });
 
 test('ad source rides along with the lead and the pixel only hears Lead', async () => {
@@ -537,6 +575,11 @@ test('ad source rides along with the lead and the pixel only hears Lead', async 
   fillLead(okForm);
   submitForm(okForm);
   await new Promise((resolve) => setTimeout(resolve, 20));
+  assert.equal(posted.name, 'Ada Owner');
+  assert.equal(posted.firstName, 'Ada');
+  assert.equal(posted.lastName, 'Owner');
+  assert.equal(posted.email, 'ada@example.com');
+  assert.equal(posted.phone, '4065550144');
   assert.equal(posted.source.utm_source, 'meta');
   assert.equal(posted.source.utm_campaign, 'fgai-free-audit');
   assert.equal(posted.source.landing, '/free-audit/');

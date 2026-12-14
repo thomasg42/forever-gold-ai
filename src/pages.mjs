@@ -607,14 +607,14 @@ function auditPage(ctx) {
 <header class="page-intro wrap audit-intro">
   <p class="kicker">Free AI consultant audit</p>
   <h1>Free audit.</h1>
-  <p class="lead">Tell us about your business. Thomas calls you back. Rather talk now? Call.</p>
+  <p class="lead">Leave your name, email and phone. Thomas calls you back. Rather talk now? Call.</p>
   <div class="btn-row">
     <a class="btn btn-gold" href="${ctx.tel}" aria-label="${callLabel(ctx)}" data-call-now>Call Now · ${esc(ctx.SITE.phone.display)}</a>
   </div>
 </header>
 <section class="section audit-form-section" id="audit-form"><div class="wrap form-layout">
   <div>
-    <h2>What about your business?</h2>
+    <h2>Where should Thomas reach you?</h2>
     ${auditForm(ctx)}
   </div>
   <aside class="form-aside">
