@@ -146,8 +146,17 @@ export function bootGem(doc) {
   if (!hero) return;
   const motion = doc.documentElement.classList.contains('js-motion');
   const wide = typeof matchMedia === 'function' && matchMedia('(min-width: 900px)').matches;
+  const services = [...hero.querySelectorAll('[data-svc]')];
+  const depth = (p) => {
+    hero.style.setProperty('--p', p.toFixed(4));
+    // Picture alone, then one service at a time in the centre, then everything clears for the headline and gem.
+    const start = 0.05, step = 0.16, end = start + step * services.length;
+    services.forEach((li, i) => li.classList.toggle('is-on', p >= start + i * step && p < start + (i + 1) * step));
+    hero.classList.toggle('is-final', p >= end);
+  };
   if (!motion || !wide) {
     hero.classList.add('is-complete');
+    services.forEach((li) => li.classList.add('is-on'));
     applyFacets(hero, { lit: 6, swoosh: true, motto: true });
     return;
   }
@@ -157,7 +166,9 @@ export function bootGem(doc) {
     const rect = hero.getBoundingClientRect();
     const scrollable = Math.max(1, hero.offsetHeight - (doc.defaultView || window).innerHeight);
     const passed = Math.min(Math.max(-rect.top, 0), scrollable);
-    applyFacets(hero, facetState(passed / scrollable));
+    const p = passed / scrollable;
+    applyFacets(hero, facetState(Math.min(1, Math.max(0, (p - 0.85) / 0.07))));
+    depth(p);
   };
   const request = () => {
     if (!frame) frame = requestAnimationFrame(update);

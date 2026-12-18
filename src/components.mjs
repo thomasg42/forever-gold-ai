@@ -50,13 +50,31 @@ export function bookLink(ctx) {
   return `<a class="text-link" href="${ctx.link('free-audit')}?type=call">Book a free call</a>`;
 }
 
+const HERO_SERVICES = [
+  '3D websites that move when your customers scroll',
+  'Your whole presence online, done and out, all in one',
+  'Speed to lead and automations that follow up for you',
+  'SEO, Google Maps and every search engine',
+  'Facebook and Instagram: send us your photos and videos, we edit, post and drip them out',
+];
+
+// Montana valley hero, five depth planes (sky, far peaks, foothills, valley, pines). AI-made illustration.
+function heroLayers(ctx) {
+  const depth = [0, 0.15, 0.35, 0.6, 1];
+  return depth.map((d, i) => {
+    const src = (w) => ctx.asset(`img/hero-L${i}-${w}.webp`);
+    return `<img class="hero-layer" style="--d:${d}" src="${src(1920)}" srcset="${src(960)} 960w, ${src(1920)} 1920w" sizes="100vw" width="1920" height="1080" alt="" ${i ? 'loading="eager"' : 'fetchpriority="high"'} decoding="async">`;
+  }).join('');
+}
+
 export function homeHero(ctx) {
   const { SITE } = ctx;
   const chips = SITE.facets.map((facet, i) =>
     `<li><a class="facet-chip" data-chip="${i}" href="${ctx.link(`systems/${facet.id}`)}">${esc(facet.label)}</a></li>`).join('');
   return `<section class="hero flake" data-hero-slot="v1-gem">
   <div class="hero-stage">
-    <div class="hero-media" data-hero-media></div>
+    <div class="hero-media" data-hero-media>${heroLayers(ctx)}</div>
+    <ol class="hero-services" aria-label="What Forever Gold AI does">${HERO_SERVICES.map((t, i) => `<li data-svc="${i}">${esc(t)}</li>`).join('')}</ol>
     <div class="wrap hero-grid">
       <div class="hero-copy">
         <p class="kicker">${esc(SITE.kicker)}</p>

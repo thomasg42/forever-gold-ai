@@ -404,3 +404,28 @@ form[data-lead] a, form[data-lead] .text-link { color: var(--gold-800); }
   .story-scene .story-callcard, .story-scene .story-ring { animation: none !important; }
   .story-ring { opacity: 0.8; }
 }
+
+/* Layered Montana valley hero (2026-12-17): five NB3 depth planes zoom in by depth while the services pop up. */
+.hero-media { overflow: hidden; }
+.hero-layer { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 60%; transform-origin: 50% 62%; will-change: transform;
+  transform: scale(calc(1 + var(--p, 0) * (0.12 + var(--d) * 0.45))) translateY(calc(var(--p, 0) * var(--d) * 6%)); }
+.hero-media::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(12,9,4,0.42) 0%, rgba(12,9,4,0.18) 45%, rgba(12,9,4,0.5) 100%); }
+.hero .hero-copy, .hero .hero-motto, .hero-services li { text-shadow: 0 2px 12px rgba(0,0,0,0.65); }
+.hero-services { position: relative; list-style: none; margin: 0 auto; padding: 0 16px 28px; display: grid; gap: 8px; max-width: 1120px; }
+.hero-services li { font-family: "Playfair Display", serif; color: var(--ivory); font-size: 1.05rem; padding-left: 14px; border-left: 3px solid var(--gold-300); }
+@media (min-width: 900px) {
+  .js-motion .hero { min-height: 1300vh; }
+  .hero-services { position: absolute; left: 0; right: 0; bottom: 4vh; grid-template-columns: repeat(5, 1fr); }
+  .js-motion .hero-services { inset: 0; bottom: auto; height: 100vh; display: grid; place-items: center; grid-template-columns: 1fr; padding: 0 8vw; }
+  .js-motion .hero-services li { grid-area: 1 / 1; max-width: 18ch; text-align: center; border: 0; padding: 0; font-size: clamp(2.2rem, 4.4vw, 4rem); line-height: 1.15; opacity: 0; transform: translateY(28px) scale(0.97); transition: opacity 380ms ease, transform 380ms ease; }
+  .js-motion .hero-services li::before { content: ""; display: block; width: 64px; height: 3px; margin: 0 auto 18px; background: var(--gold-300); }
+  .js-motion .hero-services li.is-on { opacity: 1; transform: none; }
+  .js-motion .hero-grid { opacity: 0; transform: translateY(24px); pointer-events: none; transition: opacity 520ms ease, transform 520ms ease; }
+  .js-motion .hero.is-final .hero-grid, .js-motion .hero.is-complete .hero-grid { opacity: 1; transform: none; pointer-events: auto; }
+  .js-motion .hero.is-final .hero-media::after { background: linear-gradient(90deg, rgba(12,9,4,0.5) 0%, rgba(12,9,4,0.28) 55%, rgba(12,9,4,0.2) 100%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-layer { transform: none !important; }
+  .hero-services li { opacity: 1 !important; transform: none !important; }
+  .hero-grid { opacity: 1 !important; transform: none !important; pointer-events: auto !important; }
+}
