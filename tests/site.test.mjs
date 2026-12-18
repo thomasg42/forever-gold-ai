@@ -121,6 +121,9 @@ test('dev build refuses docs/', () => {
 test('seo, assets, links, and page weight', () => {
   const titles = new Set();
   const descriptions = new Set();
+  for (const file of walk(join(docs, 'assets')).filter((f) => f.endsWith('.mp4'))) {
+    assert.ok(statSync(file).size < 1600 * 1024, `${file} too heavy`);
+  }
   const css = statSync(join(docs, 'assets/site.css')).size;
   assert.ok(css < 60 * 1024, `css ${css}`);
   for (const file of walk(join(docs, 'assets')).filter((f) => f.endsWith('.js'))) {
@@ -150,7 +153,13 @@ test('seo, assets, links, and page weight', () => {
     assert.match(html, /sms:\+14066986693/);
     assert.match(html, /free-audit\/?/);
     assert.doesNotMatch(html, /fonts\.googleapis|fonts\.gstatic|googletagmanager|google-analytics/);
-    assert.doesNotMatch(html, /<video\b|autoplay/i);
+    assert.doesNotMatch(html, /autoplay/i);
+    for (const tag of html.match(/<video\b[^>]*>/g) || []) {
+      assert.match(tag, /data-scrub/, `${file} video must be scroll-scrubbed`);
+      assert.match(tag, /\bmuted\b/, `${file} video must be muted`);
+      assert.match(tag, /playsinline/, `${file} video must play inline`);
+      assert.match(tag, /poster="/, `${file} video needs a poster`);
+    }
     for (const block of html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g) || []) {
       JSON.parse(block.replace(/^<script[^>]*>/, '').replace(/<\/script>$/, ''));
     }

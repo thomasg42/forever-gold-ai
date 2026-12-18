@@ -429,3 +429,29 @@ form[data-lead] a, form[data-lead] .text-link { color: var(--gold-800); }
   .hero-services li { opacity: 1 !important; transform: none !important; }
   .hero-grid { opacity: 1 !important; transform: none !important; pointer-events: auto !important; }
 }
+
+/* Section clips (2026-12-17): AI-made Higgsfield clips behind four home sections, scrubbed by scroll. */
+.has-clip { position: relative; overflow: hidden; background: var(--black-950); color: var(--ivory); isolation: isolate; }
+.clip-bg { position: absolute; inset: 0; z-index: -1; }
+.clip-bg::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(12,9,4,0.55) 0%, rgba(12,9,4,0.35) 50%, rgba(12,9,4,0.6) 100%); }
+.section-clip { width: 100%; height: 100%; object-fit: cover; display: block; }
+.has-clip .clip-copy, .clip-band .band-inner { text-shadow: 0 2px 12px rgba(0,0,0,0.7); }
+.has-clip h2, .has-clip .kicker, .has-clip p, .has-clip li { color: var(--ivory); }
+.has-clip .kicker { color: var(--gold-300); }
+.has-clip.section { padding: 0; }
+.clip-stage { position: relative; min-height: 90vh; display: grid; align-content: center; padding: 56px 0; box-sizing: border-box; }
+.clip-band .band { background: transparent; position: relative; }
+.clip-band .frame-inner { background: rgba(12,9,4,0.45); }
+/* Readable on video: dark glass cards, gold marks. */
+.has-clip .stakes-list li { background: rgba(12,9,4,0.62); border: 1px solid rgba(214,178,94,0.45); color: var(--ivory); text-shadow: none; }
+.has-clip .stakes-list li::before { border-color: var(--gold-300); }
+.has-clip .flow { gap: 14px; }
+.has-clip .flow li { background: rgba(12,9,4,0.62); border: 1px solid rgba(214,178,94,0.45); padding: 14px 16px; text-shadow: none; }
+.has-clip .flow li::before { border-color: var(--gold-300); color: var(--black-950); background: var(--gold-300); font-size: 1.1rem; }
+.has-clip .flow strong { display: block; font-family: "Playfair Display", serif; font-size: 1.25rem; color: var(--gold-300); margin-bottom: 4px; }
+@media (min-width: 900px) {
+  .js-motion .has-clip { min-height: 220vh; overflow: visible; }
+  .js-motion .clip-band { min-height: 400vh; }
+  .js-motion .clip-stage { position: sticky; top: 0; min-height: 100vh; }
+}
+.clip-band .clip-bg::after { background: linear-gradient(180deg, rgba(12,9,4,0.15) 0%, rgba(12,9,4,0.1) 40%, rgba(12,9,4,0.5) 100%); }

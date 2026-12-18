@@ -153,6 +153,11 @@ export function pillarGrid(ctx) {
   return `<div class="pillar-grid">${cards}</div>`;
 }
 
+// Section clip (2026-12-17): a short AI-made Higgsfield clip behind a section, scrubbed by scroll. No autoplay, muted, no sound.
+export function sectionClip(ctx, name) {
+  return `<div class="clip-bg" aria-hidden="true"><video class="section-clip" data-scrub muted playsinline preload="metadata" tabindex="-1" poster="${ctx.asset(`img/clip-${name}.webp`)}" src="${ctx.asset(`video/clip-${name}.mp4`)}"></video></div>`;
+}
+
 export function tuesday(ctx) {
   const rows = ctx.SITE.tuesday.map((row) => `<li data-hour="${esc(row.hour)}">
     <p class="hour">${esc(row.hour)}</p>
@@ -160,11 +165,11 @@ export function tuesday(ctx) {
     <article class="day-card day-sys"><h3>With systems</h3><p>${esc(row.systems)}</p></article>
   </li>`).join('');
   return `<section class="tuesday" data-tuesday>
-  <div class="wrap tuesday-head">
+  <div class="has-clip clip-tall"><div class="clip-stage">${sectionClip(ctx, 'tuesday')}<div class="wrap tuesday-head clip-copy">
     <p class="kicker">Story</p>
     <h2>Same Tuesday. Two businesses.</h2>
     <p class="tuesday-clock" data-tuesday-clock>${esc(ctx.SITE.tuesday[0].hour)}</p>
-  </div>
+  </div></div></div>
   <ol class="tuesday-list wrap">${rows}</ol>
 </section>`;
 }

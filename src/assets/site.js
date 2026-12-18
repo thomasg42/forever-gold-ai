@@ -179,6 +179,36 @@ export function bootGem(doc) {
   update();
 }
 
+// Section clips: the video frame follows the scroll (no autoplay). Reduced motion keeps the still poster.
+export function clipProgress(top, height, view) {
+  const p = (view - top) / (view + height);
+  return Math.min(1, Math.max(0, p));
+}
+
+function bootClips(doc) {
+  const view = doc.defaultView || window;
+  const clips = [...doc.querySelectorAll('video[data-scrub]')];
+  if (!clips.length || !doc.documentElement.classList.contains('js-motion')) return;
+  let frame = 0;
+  const update = () => {
+    frame = 0;
+    clips.forEach((v) => {
+      const host = v.closest('.has-clip') || v;
+      const r = host.getBoundingClientRect();
+      if (r.bottom < 0 || r.top > view.innerHeight || !(v.duration > 0)) return;
+      // Pinned (desktop): the clip runs while the section is held, then rests on its last frame.
+      const pinned = r.height > view.innerHeight * 1.2;
+      const p = pinned ? Math.min(1, Math.max(0, -r.top / ((r.height - view.innerHeight) * 0.7))) : clipProgress(r.top, r.height, view.innerHeight);
+      const t = p * (v.duration - 0.05);
+      if (Math.abs(v.currentTime - t) > 0.03) v.currentTime = t;
+    });
+  };
+  const request = () => { if (!frame) frame = requestAnimationFrame(update); };
+  clips.forEach((v) => v.addEventListener('loadedmetadata', request));
+  view.addEventListener('scroll', request, { passive: true });
+  view.addEventListener('resize', request);
+}
+
 // Your own brain: the graph grows and brightens as it scrolls into view, and the feeds light up in turn.
 export function brainProgress(top, height) {
   if (!(height > 0)) return 1;
@@ -368,6 +398,7 @@ export function boot(doc, config) {
   bootGem(doc);
   bootStory(doc);
   bootBrain(doc);
+  bootClips(doc);
   bootTuesday(doc);
   bootRail(doc);
   bootCalcs(doc);

@@ -21,6 +21,7 @@ import {
   leakCalc,
   numbersRail,
   pillarGrid,
+  sectionClip,
   stagePicker,
   statCard,
   statGroup,
@@ -88,15 +89,15 @@ function coversGrid({ full = false } = {}) {
   return `<div class="pillar-grid consult-grid">${cards}</div>`;
 }
 
-function stakes() {
+function stakes(ctx) {
   const items = STAKES.map((line) => `<li class="reveal">${esc(line)}</li>`).join('');
-  return `<section class="section section-ivory" data-stakes>
-  <div class="wrap">
+  return `<section class="section has-clip" data-stakes><div class="clip-stage">${sectionClip(ctx, 'memory')}
+  <div class="wrap clip-copy">
     <p class="kicker">Sound familiar?</p>
     <h2>The business runs on your memory.</h2>
     <ul class="stakes-list">${items}</ul>
     <p class="stakes-turn reveal">None of that is a work ethic problem. It is a systems problem, and systems are what Thomas builds.</p>
-  </div>
+  </div></div>
 </section>`;
 }
 
@@ -309,7 +310,7 @@ function home(ctx) {
   const cards = ctx.SITE.systems.map((system) => systemCard(ctx, system)).join('');
   return `${homeHero(ctx)}
 ${story(ctx)}
-${stakes()}
+${stakes(ctx)}
 <section class="section">
   <div class="wrap">
     <p class="kicker">The cost of doing it by hand</p>
@@ -343,12 +344,12 @@ ${tuesday(ctx)}
     ${actionRow(ctx)}
   </div>
 </section>
-<section class="section section-ivory" data-plan>
-  <div class="wrap prose">
+<section class="section has-clip" data-plan><div class="clip-stage">${sectionClip(ctx, 'plan')}
+  <div class="wrap prose clip-copy">
     <p class="kicker">How it works</p>
     <h2>Sit down. Build. Run it.</h2>
     ${steps()}
-  </div>
+  </div></div>
 </section>
 ${swoosh()}
 <section class="section">
@@ -359,28 +360,15 @@ ${swoosh()}
     <div class="card-grid">${cards}</div>
   </div>
 </section>
-<section class="section section-ivory">
-  <div class="wrap">
-    <h2>Adjustable. Fixable. Flexible. Customizable.</h2>
-    ${pillarGrid(ctx)}
-  </div>
-</section>
+<section class="section section-ivory"><div class="wrap">${leakCalc(ctx)}</div></section>
 <section class="section">
   <div class="wrap prose">
     <h2>We run our own business on it.</h2>
-    <p>Gold Mobile Mechanic is owned by Forever Gold AI and runs on these systems. The site takes a booking. Ask Ken handles voice triage. The job and invoice app closes the work.</p>
-    <p><a class="text-link" href="${ctx.link('work')}">See it working</a></p>
+    <p>Gold Mobile Mechanic is owned by Forever Gold AI and runs on these systems. <a class="text-link" href="${ctx.link('work')}">See it working</a> or read the <a class="text-link" href="${ctx.link('faq')}">questions owners ask</a>.</p>
   </div>
 </section>
-<section class="section section-ivory"><div class="wrap">${leakCalc(ctx)}</div></section>
-<section class="section">
-  <div class="wrap">
-    <h2>Questions owners ask</h2>
-    ${faqList(FAQ_TEASER)}
-    <p><a class="text-link" href="${ctx.link('faq')}">All questions</a></p>
-  </div>
-</section>
-${ctaBand(ctx, { title: 'Sit down with an AI consultant.', href: ctx.link('free-audit'), lead: 'Free audit. Real answers. No pressure.' })}`;
+<div class="has-clip clip-band"><div class="clip-stage">${sectionClip(ctx, 'dusk')}
+${ctaBand(ctx, { title: 'Sit down with an AI consultant.', href: ctx.link('free-audit'), lead: 'Free audit. Real answers. No pressure.' })}</div></div>`;
 }
 
 function consultingPage(ctx) {
