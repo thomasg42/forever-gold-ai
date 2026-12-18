@@ -312,6 +312,41 @@ export function bootCalcs(doc) {
   });
 }
 
+// Scroll story: each pinned scene gets its own progress (--p), the words fade in and out (--copy),
+// and scene 1's phone buzzes while it is on screen.
+export function storyState(p) {
+  const copy = p < 0.12 ? p / 0.12 : p > 0.88 ? (1 - p) / 0.12 : 1;
+  return { p, copy: Math.min(1, Math.max(0, copy)), ringing: p > 0.04 && p < 0.8 };
+}
+
+function bootStory(doc) {
+  const scenes = Array.from(doc.querySelectorAll('[data-story-scene]'));
+  if (!scenes.length) return;
+  const view = doc.defaultView || window;
+  const motion = doc.documentElement.classList.contains('js-motion');
+  const wide = typeof matchMedia === 'function' && matchMedia('(min-width: 900px)').matches;
+  if (!motion || !wide) {
+    if (motion) scenes.forEach((scene) => scene.classList.add('is-ringing'));
+    return;
+  }
+  let frame = 0;
+  const update = () => {
+    frame = 0;
+    scenes.forEach((scene) => {
+      const rect = scene.getBoundingClientRect();
+      const scrollable = Math.max(1, scene.offsetHeight - view.innerHeight);
+      const s = storyState(Math.min(1, Math.max(0, -rect.top / scrollable)));
+      scene.style.setProperty('--p', s.p.toFixed(4));
+      scene.style.setProperty('--copy', s.copy.toFixed(3));
+      scene.classList.toggle('is-ringing', s.ringing && rect.bottom > 0 && rect.top < view.innerHeight);
+    });
+  };
+  const request = () => { if (!frame) frame = requestAnimationFrame(update); };
+  view.addEventListener('scroll', request, { passive: true });
+  view.addEventListener('resize', request);
+  update();
+}
+
 export function boot(doc, config) {
   const view = doc.defaultView || (typeof window !== 'undefined' ? window : null);
   if (view) view.__fgaiReady = true;
@@ -320,6 +355,7 @@ export function boot(doc, config) {
   bootReveals(doc);
   bootCounts(doc);
   bootGem(doc);
+  bootStory(doc);
   bootBrain(doc);
   bootTuesday(doc);
   bootRail(doc);

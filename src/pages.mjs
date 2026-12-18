@@ -265,9 +265,50 @@ function brainSchema(ctx) {
   };
 }
 
+// Scroll story (2026-12-16): four AI-made scenes, layered and scrubbed by scroll. Ends on the video slot.
+const STORY = [
+  { n: '01', alt: 'A mechanic on a creeper under the back of his pickup at golden hour while a phone lights up on the open tailgate', kicker: 'The call you miss', h: 'The phone rings while your hands are full.', p: 'Under a truck, on a roof, behind the counter. That caller is a job, and you cannot stop to answer.', phone: true },
+  { n: '02', alt: 'A phone glowing gold on a tailgate while a mechanic keeps working under an open hood', kicker: 'It gets answered', h: 'Your phone gets answered anyway.', p: 'An AI voice receptionist picks up the calls you cannot, books them into your calendar, and hands off to you when a person is needed.' },
+  { n: '03', alt: 'A mechanic wiping his hands beside a finished pickup at dusk, porch light on behind him', kicker: 'The follow-up goes out', h: 'Leads get followed up. Jobs get invoiced.', p: 'New leads get a call back first, then a text and an email. The job gets clocked and invoiced from your phone.' },
+  { n: '04', alt: 'The same owner laughing at dinner with his family, his phone left on the table', kicker: 'You get your evening back', h: 'One system that remembers your business.', p: 'So you stop carrying it home.' },
+];
+
+function story(ctx) {
+  const src = (n, w) => ctx.asset(`img/story-${n}-${w}.webp`);
+  const scenes = STORY.map((s, i) => `<div class="story-scene" data-story-scene="${i}">
+    <div class="story-media">
+      <div class="story-frame">
+        <img src="${src(s.n, 1600)}" srcset="${src(s.n, 900)} 900w, ${src(s.n, 1600)} 1600w" sizes="100vw" alt="${s.alt}" width="1600" height="893" loading="${i ? 'lazy' : 'eager'}" decoding="async">
+        ${s.phone ? `<div class="story-call" aria-hidden="true"><span class="story-ring"></span><span class="story-callcard"><span class="story-dot"></span>Incoming call</span></div>` : ''}
+      </div>
+      <div class="story-copy">
+        <p class="kicker">${String(i + 1).padStart(2, '0')} · ${s.kicker}</p>
+        <h2>${s.h}</h2>
+        <p>${s.p}</p>
+      </div>
+    </div>
+  </div>`).join('\n  ');
+  return `<section class="story" data-story aria-label="What Forever Gold AI builds, in four scenes">
+  ${scenes}
+  <div class="story-finale" data-story-finale>
+    <div class="wrap prose">
+      <p class="kicker">05 · Built the same way</p>
+      <h2>This page is the demo.</h2>
+      <p>The 3D scroll you moved through, and every picture in it, are the website and ad work Thomas builds for your business. The scenes are AI-made illustrations, not photos of a client.</p>
+      <div class="story-video" data-video-slot hidden></div>
+      <div class="btn-row">
+        <a class="btn btn-gold" href="${ctx.tel}" aria-label="Call Now, ${ctx.SITE.name} at ${ctx.SITE.phone.display}" data-call-now>Call Now · ${ctx.SITE.phone.display}</a>
+        <a class="btn btn-ghost" href="${ctx.link('free-audit')}">Get my free AI consultant audit</a>
+      </div>
+    </div>
+  </div>
+</section>`;
+}
+
 function home(ctx) {
   const cards = ctx.SITE.systems.map((system) => systemCard(ctx, system)).join('');
   return `${homeHero(ctx)}
+${story(ctx)}
 ${stakes()}
 <section class="section">
   <div class="wrap">
