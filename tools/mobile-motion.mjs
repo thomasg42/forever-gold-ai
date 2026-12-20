@@ -36,6 +36,7 @@ try {
     assert.ok((await tel.boundingBox()).height>=48);
     await shot('opening');
     if(phone&&mode!=='reduce'){
+      assert.equal(await page.locator('[data-svc].is-on').count(),0);
       const session=await page.context().newCDPSession(page);
       for(const f of [.88,.68,.48,.23]){
         await session.send('Input.dispatchTouchEvent',{type:f===.88?'touchStart':'touchMove',touchPoints:[{x:width/2,y:height*f}]});
@@ -47,7 +48,7 @@ try {
       await session.send('Emulation.setPageScaleFactor',{pageScaleFactor:1});
       let previous=0;
       for(const i of [0,1,2,3,4]){
-        await scroll(height*(.1+.4*i));
+        await scroll(height*(.36+.44*i));
         const s=await scale();
         assert.ok(s>previous,key+' stalled');
         previous=s;
@@ -59,8 +60,26 @@ try {
       }
       await scroll(0);
       assert.equal(await scale(),1);
+      const gem=page.locator('.hero-gem');
+      const [top,span]=await gem.evaluate(el=>[el.parentElement.getBoundingClientRect().top-73,el.parentElement.offsetHeight-el.offsetHeight]);
+      assert.ok(span>height*2,key+' gem skipped');
+      for(const lit of [0,1,2,3,4,5,6,3,0]){
+        await scroll(top+span*(lit+.4)*.8/6);
+        assert.ok(Math.abs((await gem.boundingBox()).y-73)<2,key+' gem pin');
+        assert.equal(await page.locator('[data-facet].is-on').count(),lit);
+        assert.equal(await page.locator('[data-chip].is-on').count(),lit);
+        if(lit===3||lit===6)await shot('gem'+lit);
+      }
       for(const [i,scene] of (await page.locator('.story-scene,.has-clip').all()).entries()){
         const [y,travel]=await scene.evaluate(e=>[scrollY+e.getBoundingClientRect().top-73,e.offsetHeight-e.firstElementChild.offsetHeight]);
+        if(i<4)assert.ok(travel>=height*(i===0?1.39:1.04),key+' missing photo hold '+i);
+        if(i===0){
+          await scroll(y+10);
+          for(const f of [.86,.63,.41,.22])await session.send('Input.dispatchTouchEvent',{type:f===.86?'touchStart':'touchMove',touchPoints:[{x:width/2,y:height*f}]});
+          await page.waitForTimeout(120);
+          await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+          assert.ok(Math.abs((await scene.locator('.story-media').boundingBox()).y-73)<2,key+' truck released');
+        }
         await scroll(y+travel*.5);
         if(travel>1)assert.ok(Math.abs((await scene.locator('.story-media,.clip-stage').first().boundingBox()).y-73)<2,key+' sticky '+i);
         if(i<4)await shot('story'+i);
@@ -83,7 +102,7 @@ try {
       await page.waitForTimeout(120);
       await page.setViewportSize({width,height});
       await page.waitForTimeout(180);
-      assert.equal(await page.locator('[data-svc].is-on').count(),1);
+      assert.equal(await page.locator('[data-svc].is-on').count(),0);
     }else if(phone){
       assert.equal(await page.locator('.hero-services .is-on').count(),5);
       await scroll(200);

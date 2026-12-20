@@ -171,26 +171,38 @@ export function bootGem(doc) {
   const edge = layers.at(-1).cloneNode();
   edge.classList.add('valley-right');
   media.append(edge);
-  const native = CSS.supports('animation-timeline:scroll(root)') && CSS.supports('animation-range:0px 218svh');
-  let frame = 0, lastService = -1, mobile = false;
+  const gem = hero.querySelector('.hero-gem');
+  const gemTrack = doc.createElement('div');
+  gemTrack.className = 'gem-track';
+  gem.before(gemTrack);
+  gemTrack.append(gem);
+  const native = CSS.supports('animation-timeline:scroll(root)') && CSS.supports('animation-range:0px 262svh');
+  let frame = 0, lastService, lastLit, mobile = false;
   const update = () => {
     frame = 0;
     const phone = view.innerWidth < 900;
     if (phone !== mobile) {
       mobile = phone;
-      lastService = -1;
-      hero.classList.toggle('is-complete', phone);
+      lastService = lastLit = undefined;
       if (phone) {
         hero.classList.remove('is-final');
-        applyFacets(hero, { lit: 6, swoosh: true, motto: true });
       }
     }
     if (phone) {
       if (view.visualViewport?.scale > 1.01) return;
       const span = Math.max(1, track.offsetHeight - pin.offsetHeight);
       const p = Math.min(1, Math.max(0, view.scrollY / span));
-      if (!native) hero.style.setProperty('--p', Math.min(1, Math.max(0, view.scrollY / span * 200 / 218)).toFixed(5));
-      const active = Math.min(services.length - 1, Math.floor(p * services.length));
+      // 24svh of scenery, then 44svh per message. Keep zooming through release.
+      if (!native) hero.style.setProperty('--p', Math.min(1, Math.max(0, view.scrollY / span * 244 / 262)).toFixed(5));
+      const active = Math.min(services.length - 1, Math.floor((p * 244 - 24) / 44));
+      const run = gemTrack.offsetHeight - gem.offsetHeight;
+      const top = doc.querySelector('.site-header').offsetHeight;
+      const progress = run > 1 ? (top - gemTrack.getBoundingClientRect().top) / run : 1;
+      const state = facetState(progress / .8);
+      if (state.lit !== lastLit) {
+        applyFacets(hero, state);
+        lastLit = state.lit;
+      }
       if (active !== lastService) {
         services.forEach((li, i) => li.classList.toggle('is-on', i === active));
         lastService = active;
@@ -214,9 +226,10 @@ export function bootGem(doc) {
       for (const {target} of entries) {
         const available = parseFloat(getComputedStyle(target).minHeight);
         target.parentElement.classList.toggle('read-through', view.innerWidth < 900 && target.offsetHeight > available + 1);
+        request();
       }
     });
-    doc.querySelectorAll('.story-media,.clip-stage').forEach(el => observer.observe(el));
+    doc.querySelectorAll('.story-media,.clip-stage,.hero-gem').forEach(el => observer.observe(el));
   }
   view.addEventListener('scroll', request, { passive: true });
   view.addEventListener('resize', request);
