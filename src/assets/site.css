@@ -455,3 +455,69 @@ form[data-lead] a, form[data-lead] .text-link { color: var(--gold-800); }
   .js-motion .clip-stage { position: sticky; top: 0; min-height: 100vh; }
 }
 .clip-band .clip-bg::after { background: linear-gradient(180deg, rgba(12,9,4,0.15) 0%, rgba(12,9,4,0.1) 40%, rgba(12,9,4,0.5) 100%); }
+
+/* Keep the desktop layout intact. The phone pins the landscape separately
+   from the full headline, links and six facets so every action stays reachable. */
+.valley-track, .valley-pin { display: contents; }
+.valley-right { display: none; }
+@media (max-width: 899px) {
+  .page-home { --pin-top: calc(var(--header) + 1px); --window: calc(100svh - var(--pin-top) - var(--tap) - env(safe-area-inset-bottom)); }
+  .page-home .hero-grid { padding-block: 40px; }
+  .page-home .hero-services li { line-height: 1.24; }
+  .page-home .hero-copy .btn { white-space: normal; }
+  .page-home .hero:not(.valley-ready) .hero-media { background: #34220d; }
+  .page-home .hero:not(.valley-ready) .hero-layer { visibility: hidden; }
+  .page-home .hero-stage > .hero-services { padding-block: 32px; background: #151310; }
+  .page-home .hero-stage > .hero-media { position: relative; aspect-ratio: 16 / 9; }
+  .page-home .hero-stage > .hero-media .hero-layer { visibility: visible; }
+  .page-home .valley-track { display: block; padding: 0; }
+  .page-home .valley-track::after { content: ""; display: block; height: 200svh; }
+  .page-home .valley-pin { position: sticky; top: var(--pin-top); display: grid; height: var(--window); overflow: hidden; }
+  .page-home .hero-media::after { background: linear-gradient(#120d08cf, #24170577 30%, transparent 55%, #07060380 85%, #0a0a0b); }
+  .page-home .valley-pin .hero-services { display: grid; align-self: start; margin: 0 auto; width: 100%; padding: 6svh 6vw 0; }
+  .page-home .valley-pin li { grid-area: 1 / 1; max-width: 22ch; justify-self: center; padding: 0; text-align: center; text-wrap: balance; font-size: clamp(1.3rem, 6.5vw, 2.2rem); border: 0; opacity: 0; transform: translateY(8px); transition: opacity 140ms, transform 160ms; }
+  .page-home .valley-pin li::before { content: ""; display: block; width: 52px; height: 3px; background: var(--gold-300); margin: 0 auto 16px; }
+  .page-home .valley-pin li.is-on { opacity: 1; transform: none; }
+  .page-home .valley-pin::after { content: "Scroll ↓"; position: absolute; bottom: 7%; left: 50%; transform: translateX(-50%); font-size: .76rem; text-transform: uppercase; letter-spacing: .16em; color: var(--gold-300); }
+  .page-home .valley-fallback .hero-layer { visibility: visible; }
+  .page-home .tap-bar { padding-bottom: env(safe-area-inset-bottom); }
+  .page-home .hero-grid { background: linear-gradient(#0a0a0b,transparent); }
+  .page-home .hero-grid .facet-chip { background: #111113; }
+  .page-home .hero-grid .facet-chip:focus-visible { outline-offset: -3px; }
+  .page-home .hero-layer { transform-origin: center bottom; --zoom: calc(1.03 + var(--d) * .52); }
+  @keyframes valley-travel { from { transform: scale(1); } to { transform: scale(var(--zoom)); } }
+  .page-home .valley-ready .hero-layer { animation: valley-travel 1s linear calc(-1s * var(--p,0)) both paused; }
+  @supports (animation-timeline: scroll(root)) and (animation-range: 0px 218svh) {
+    .page-home .valley-ready .hero-layer { animation-duration: auto; animation-play-state: running; animation-timeline: scroll(root); animation-range: 0px 218svh; }
+  }
+  .js-motion .page-home .story-scene:not(.read-through)::after { content: ""; display: block; height: 40svh; }
+  .js-motion .page-home .story-media { position: sticky; top: var(--pin-top); min-height: var(--window); background: var(--black-900); }
+  .js-motion .page-home .story-frame { height: calc(var(--window) * .54); aspect-ratio: auto; overflow: hidden; }
+  .js-motion .page-home .story-frame img { transform: scale(calc(1.13 - .12 * var(--p,0))); }
+  .js-motion .page-home .story-copy { padding: 22px 6vw; }
+  .js-motion .page-home .story-copy p { margin: .4em 0; }
+  .js-motion .page-home .has-clip { overflow: visible; }
+  .js-motion .page-home .has-clip:not(.read-through)::after { content: ""; display: block; height: 40svh; }
+  .js-motion .page-home .clip-stage { position: sticky; top: var(--pin-top); min-height: var(--window); padding-block: 24px; }
+  .js-motion .page-home .read-through :is(.clip-stage,.story-media) { position: relative; top: auto; }
+  .page-home :is(.hero-grid,.story,.has-clip) a { scroll-margin-block: 86px; }
+}
+@media (max-width: 899px) and (orientation: portrait) {
+  .page-home .valley-ready .hero-layer:nth-child(5), .page-home .valley-ready .valley-right { width: 59%; object-position: 16% bottom; transform-origin: right bottom; mask-image: linear-gradient(to right,black 58%,transparent); }
+  .page-home .valley-ready .valley-right { display: block; left: auto; object-position: 87% bottom; transform-origin: left bottom; mask-image: linear-gradient(to left,black 58%,transparent); }
+}
+@media (max-width: 899px) and (orientation: landscape) {
+  .page-home .valley-pin .hero-services { padding-top: 3svh; }
+  .page-home .valley-pin li { font-size: clamp(1.05rem, 4.6svh, 1.6rem); max-width: 34ch; }
+  .js-motion .page-home .story-media { display: grid; grid-template-columns: 46% 54%; align-items: center; }
+  .js-motion .page-home .story-frame { height: 100%; }
+  .js-motion .page-home .story-copy { padding: 12px; }
+  .js-motion .page-home .story-copy h2 { font-size: 1.3rem; }
+  .js-motion .page-home .story-copy p:last-child { font-size: .95rem; }
+}
+@media(max-width:899px) and (max-height:680px) {
+  .js-motion .page-home .story-copy { padding: 12px 16px; }
+  .js-motion .page-home .story-copy h2 { font-size: 1.25rem; }
+  .js-motion .page-home .story-copy p:last-child { font-size: .94rem; }
+  .page-home .valley-pin li { font-size: 1.18rem; }
+}

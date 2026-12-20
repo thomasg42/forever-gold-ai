@@ -16,6 +16,7 @@ const types = {
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
   '.webp': 'image/webp',
+  '.mp4': 'video/mp4',
   '.jpg': 'image/jpeg',
   '.woff2': 'font/woff2',
   '.txt': 'text/plain; charset=utf-8',
@@ -34,6 +35,27 @@ createServer((req, res) => {
     return;
   }
   const body = readFileSync(file);
+  // Browsers need byte ranges to seek paused videos during a scroll preview.
+  if (extname(file) === '.mp4') {
+    res.setHeader('Accept-Ranges', 'bytes');
+    const range = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range || '');
+    if (range) {
+      const start = Number(range[1]);
+      const end = Math.min(body.length - 1, Number(range[2] || body.length - 1));
+      if (start > end) {
+        res.writeHead(416, { 'Content-Range': 'bytes */' + body.length });
+        res.end();
+        return;
+      }
+      res.writeHead(206, {
+        'Content-Type': 'video/mp4',
+        'Content-Length': end - start + 1,
+        'Content-Range': 'bytes ' + start + '-' + end + '/' + body.length,
+      });
+      res.end(body.subarray(start, end + 1));
+      return;
+    }
+  }
   res.writeHead(file.endsWith('404.html') && !req.url.startsWith('/404') ? 404 : 200, {
     'Content-Type': types[extname(file)] || 'application/octet-stream',
     'Cache-Control': 'no-store',

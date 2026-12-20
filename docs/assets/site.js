@@ -145,7 +145,6 @@ export function bootGem(doc) {
   const hero = doc.querySelector('[data-hero-slot="v1-gem"]');
   if (!hero) return;
   const motion = doc.documentElement.classList.contains('js-motion');
-  const wide = typeof matchMedia === 'function' && matchMedia('(min-width: 900px)').matches;
   const services = [...hero.querySelectorAll('[data-svc]')];
   const depth = (p) => {
     hero.style.setProperty('--p', p.toFixed(4));
@@ -154,15 +153,50 @@ export function bootGem(doc) {
     services.forEach((li, i) => li.classList.toggle('is-on', p >= start + i * step && p < start + (i + 1) * step));
     hero.classList.toggle('is-final', p >= end);
   };
-  if (!motion || !wide) {
+  if (!motion) {
     hero.classList.add('is-complete');
     services.forEach((li) => li.classList.add('is-on'));
     applyFacets(hero, { lit: 6, swoosh: true, motto: true });
     return;
   }
-  let frame = 0;
+  const media = hero.querySelector('.hero-media');
+  const track = doc.createElement('div');
+  const pin = doc.createElement('div');
+  track.className = 'valley-track';
+  pin.className = 'valley-pin';
+  media.before(track);
+  track.append(pin);
+  pin.append(media, hero.querySelector('.hero-services'));
+  const layers = [...media.querySelectorAll('img')];
+  const edge = layers.at(-1).cloneNode();
+  edge.classList.add('valley-right');
+  media.append(edge);
+  const native = CSS.supports('animation-timeline:scroll(root)') && CSS.supports('animation-range:0px 218svh');
+  let frame = 0, lastService = -1, mobile = false;
   const update = () => {
     frame = 0;
+    const phone = view.innerWidth < 900;
+    if (phone !== mobile) {
+      mobile = phone;
+      lastService = -1;
+      hero.classList.toggle('is-complete', phone);
+      if (phone) {
+        hero.classList.remove('is-final');
+        applyFacets(hero, { lit: 6, swoosh: true, motto: true });
+      }
+    }
+    if (phone) {
+      if (view.visualViewport?.scale > 1.01) return;
+      const span = Math.max(1, track.offsetHeight - pin.offsetHeight);
+      const p = Math.min(1, Math.max(0, view.scrollY / span));
+      if (!native) hero.style.setProperty('--p', Math.min(1, Math.max(0, view.scrollY / span * 200 / 218)).toFixed(5));
+      const active = Math.min(services.length - 1, Math.floor(p * services.length));
+      if (active !== lastService) {
+        services.forEach((li, i) => li.classList.toggle('is-on', i === active));
+        lastService = active;
+      }
+      return;
+    }
     const rect = hero.getBoundingClientRect();
     const scrollable = Math.max(1, hero.offsetHeight - (doc.defaultView || window).innerHeight);
     const passed = Math.min(Math.max(-rect.top, 0), scrollable);
@@ -174,8 +208,22 @@ export function bootGem(doc) {
     if (!frame) frame = requestAnimationFrame(update);
   };
   const view = doc.defaultView || window;
+  // Never pin a scene whose content would be trapped under the phone action bar.
+  if (view.ResizeObserver) {
+    const observer = new view.ResizeObserver(entries => {
+      for (const {target} of entries) {
+        const available = parseFloat(getComputedStyle(target).minHeight);
+        target.parentElement.classList.toggle('read-through', view.innerWidth < 900 && target.offsetHeight > available + 1);
+      }
+    });
+    doc.querySelectorAll('.story-media,.clip-stage').forEach(el => observer.observe(el));
+  }
   view.addEventListener('scroll', request, { passive: true });
   view.addEventListener('resize', request);
+  view.visualViewport?.addEventListener('resize', request);
+  Promise.all([...layers, edge].map(img => img.decode())).then(() => {
+    hero.classList.add('valley-ready');
+  }).catch(() => hero.classList.add('valley-fallback'));
   update();
 }
 
@@ -197,8 +245,11 @@ function bootClips(doc) {
       const r = host.getBoundingClientRect();
       if (r.bottom < 0 || r.top > view.innerHeight || !(v.duration > 0)) return;
       // Pinned (desktop): the clip runs while the section is held, then rests on its last frame.
-      const pinned = r.height > view.innerHeight * 1.2;
-      const p = pinned ? Math.min(1, Math.max(0, -r.top / ((r.height - view.innerHeight) * 0.7))) : clipProgress(r.top, r.height, view.innerHeight);
+      const phone = view.innerWidth < 900 && doc.body.classList.contains('page-home');
+      const stage = host.querySelector('.clip-stage');
+      const pinned = phone ? stage && !host.classList.contains('read-through') : r.height > view.innerHeight * 1.2;
+      const p = pinned && phone ? Math.min(1, Math.max(0, (73-r.top)/Math.max(1,r.height-stage.offsetHeight)))
+        : pinned ? Math.min(1, Math.max(0, -r.top / ((r.height - view.innerHeight) * 0.7))) : clipProgress(r.top, r.height, view.innerHeight);
       const t = p * (v.duration - 0.05);
       if (Math.abs(v.currentTime - t) > 0.03) v.currentTime = t;
     });
@@ -365,18 +416,18 @@ function bootStory(doc) {
   if (!scenes.length) return;
   const view = doc.defaultView || window;
   const motion = doc.documentElement.classList.contains('js-motion');
-  const wide = typeof matchMedia === 'function' && matchMedia('(min-width: 900px)').matches;
-  if (!motion || !wide) {
-    if (motion) scenes.forEach((scene) => scene.classList.add('is-ringing'));
-    return;
-  }
+  if (!motion) return;
   let frame = 0;
   const update = () => {
     frame = 0;
     scenes.forEach((scene) => {
       const rect = scene.getBoundingClientRect();
-      const scrollable = Math.max(1, scene.offsetHeight - view.innerHeight);
-      const s = storyState(Math.min(1, Math.max(0, -rect.top / scrollable)));
+      const phone = view.innerWidth < 900;
+      const scrollable = Math.max(1, scene.offsetHeight - (phone ? scene.firstElementChild.offsetHeight : view.innerHeight));
+      const progress = phone && scene.classList.contains('read-through')
+        ? (view.innerHeight - rect.top) / (view.innerHeight + rect.height)
+        : ((phone ? 73 : 0)-rect.top) / scrollable;
+      const s = storyState(Math.min(1, Math.max(0, progress)));
       scene.style.setProperty('--p', s.p.toFixed(4));
       scene.style.setProperty('--copy', s.copy.toFixed(3));
       scene.classList.toggle('is-ringing', s.ringing && rect.bottom > 0 && rect.top < view.innerHeight);
