@@ -768,6 +768,8 @@ const AD_RANGES = [['today', 'Today'], ['7d', 'Last 7 days'], ['30d', 'Last 30 d
 const count = (value) => value === null || value === undefined ? 'Not available' : new Intl.NumberFormat('en-US').format(value);
 const moneyOr = (value, fallback) => (value === null || value === undefined ? fallback : fmtMoney(value));
 
+// Thomas 2026-12-22: the CRM reads in percentages; the raw count stays in the note.
+const share = (value, total) => percent(Number(value) || 0, Number(total) || 0);
 const percent = (value, total) => total > 0 && value != null ? `${new Intl.NumberFormat('en-US', { maximumFractionDigits: 1 }).format(value / total * 100)}%` : '0%';
 const recordedCount = value => count(value ?? 0);
 const recordedMoney = value => fmtMoney(value ?? 0);
@@ -1051,9 +1053,9 @@ function siteBoard(board) {
     rangeNote && h('p', { class: 'note' }, rangeNote),
     h('dl', { class: 'stats' },
       statBox('Unique browsers', count(board.people), 'One browser ID. A person may use several devices.'),
-      statBox('Left an unfinished form', count(board.formStarts), 'Entered a field, then left without submitting.'),
-      statBox('Form submit attempts', count(board.forms), 'The browser submitted. Check Customers for received inquiries.'),
-      statBox('Call taps', count(board.calls), 'A tap. This does not show whether the owner answered.')),
+      statBox('Left an unfinished form', share(board.formStarts, board.people), `${count(board.formStarts || 0)} of ${count(board.people || 0)} browsers. Entered a field, then left without submitting.`),
+      statBox('Form submit attempts', share(board.forms, board.people), `${count(board.forms || 0)} of ${count(board.people || 0)} browsers. Check Customers for received inquiries.`),
+      statBox('Call taps', share(board.calls, board.people), `${count(board.calls || 0)} taps per ${count(board.people || 0)} browsers. A tap does not show whether the owner answered.`)),
     biggestLines(board),
     // Earlier tracking gaps are unavailable; they are not recorded zero events.
     h('dl', { class: 'stats taps-more' },
@@ -1066,10 +1068,10 @@ function siteBoard(board) {
     tapList(board),
     board.depth && h('h3', { class: 'board-title' }, 'Scroll depth'),
     board.depth && h('dl', { class: 'stats depth' },
-      statBox('Saw a quarter', count(board.depth['25%'] || 0)),
-      statBox('Saw half', count(board.depth['50%'] || 0)),
-      statBox('Saw three quarters', count(board.depth['75%'] || 0)),
-      statBox('Reached the bottom', count(board.depth['100%'] || 0))),
+      statBox('Saw a quarter', share(board.depth['25%'], board.visits), `${count(board.depth['25%'] || 0)} of ${count(board.visits || 0)} page loads`),
+      statBox('Saw half', share(board.depth['50%'], board.visits), `${count(board.depth['50%'] || 0)} of ${count(board.visits || 0)} page loads`),
+      statBox('Saw three quarters', share(board.depth['75%'], board.visits), `${count(board.depth['75%'] || 0)} of ${count(board.visits || 0)} page loads`),
+      statBox('Reached the bottom', share(board.depth['100%'], board.visits), `${count(board.depth['100%'] || 0)} of ${count(board.visits || 0)} page loads`)),
     board.depth && h('p', { class: 'note' }, 'Page loads where the viewport reached this point. Short pages may reach the bottom immediately; this does not measure reading.'),
     h('h3', { class: 'board-title' }, 'Form attempt details'),
     contacts.length === 0
