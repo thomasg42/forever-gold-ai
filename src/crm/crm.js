@@ -1225,6 +1225,12 @@ function myRequests(list) {
     h('ul', { class: 'request-list' }, list.requests.map(threadCard)));
 }
 
+// The Messages tab says "· unread" while anything is unread. Set where it stands, so nothing redraws for it.
+function markMessagesTab(list, ownerHome) {
+  const navLink = document.querySelector('.section-nav a[href$="?section=messages"]');
+  if (navLink && list?.requests) navLink.textContent = (ownerHome ? 'Messages' : 'Messages & requests') + (list.requests.some(row => row.unread) ? ' · unread' : '');
+}
+
 function threadCard(item) {
   const team = getSession()?.isTeam;
   const note = h('p', { class: item.replySaved ? 'message good' : 'message', role: 'status' }, item.replySaved ? 'Reply saved in this conversation.' : '');
@@ -1271,8 +1277,7 @@ function threadCard(item) {
         const list = ownerHome ? state.inbox : state.requestCache[item.business];
         const saved = list?.requests?.find(row => row.id === item.id);
         if (saved) saved.unread = 0;
-        const navLink = document.querySelector('.section-nav a[href$="?section=messages"]');
-        if (navLink && list) navLink.textContent = (ownerHome ? 'Messages' : 'Messages & requests') + (list.requests.some(row => row.unread) ? ' · unread' : ''); }
+        markMessagesTab(list, ownerHome); }
       catch (error) { note.textContent = 'Read status did not save. Your conversation is still here.'; }
     }
   } }, h('summary', {}, 'Open conversation', unread), timeline,
@@ -1591,9 +1596,18 @@ async function loadBusinessData(slug, ticket) {
     go(`#/sign-in/${encodeURIComponent(slug)}`);
     return null;
   }
-  const requestJob = typeof api().requests === 'function' ? api().requests(session.token, slug).then(list => { if (ticket === state.ticket) state.requestCache[slug] = list; }).catch(() => null) : Promise.resolve();
+  // The messages check runs on every visit, but only the first visit waits for it (each wait was 0.4 to 1 second
+  // per tap). After that the page opens at once and the fresh answer updates the Messages tab where it stands.
+  // It is kept only while the same person is signed in.
+  const hadRequests = Boolean(state.requestCache[slug]);
+  const requestJob = typeof api().requests === 'function' ? api().requests(session.token, slug).then(list => {
+    if (getSession()?.token !== session.token) return;
+    state.requestCache[slug] = list;
+    const parts = currentParts();
+    if (hadRequests && parts[0] === 'b' && parts[1] === slug) markMessagesTab(list, false);
+  }).catch(() => null) : Promise.resolve();
   const siteJob = requestSite(slug, session.token, state.siteRange).catch(() => null);
-  await requestJob;
+  if (!hadRequests) await requestJob;
   await ensureBrand(slug);
   const siteReady = Promise.race([
     siteJob,
@@ -2221,7 +2235,26 @@ function startLive() {
 }
 
 // ---------- Routes ----------
-export async function route() {
+// Back keeps your place. Each entry in this tab's history gets an id, and the page remembers how far down each
+// one was scrolled. A new page still opens at the top; Back and Forward return to where that page was left.
+const scrollSpots = new Map();
+let spotId = '';
+function spotForThisEntry() {
+  try {
+    let id = history.state?.crmSpot;
+    if (!id) {
+      id = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+      history.replaceState({ ...(history.state || {}), crmSpot: id }, '', location.hash);
+    }
+    spotId = id;
+    return scrollSpots.get(id) || 0;
+  } catch {
+    spotId = '';
+    return 0;
+  }
+}
+
+export async function route(options) {
   if (location.hash === '#app') {
     // The skip link is not a page. Move focus and leave the screen as it is.
     if (typeof appEl().focus === 'function') appEl().focus();
@@ -2229,6 +2262,14 @@ export async function route() {
   }
   state.ticket += 1;
   const ticket = state.ticket;
+  const spot = spotForThisEntry();
+  await pageFor(ticket);
+  // Only an address change restores a spot. Refresh and Try again still start at the top, as before.
+  if (options?.keepPlace && spot && ticket === state.ticket && typeof window.scrollTo === 'function') window.scrollTo(0, spot);
+  return undefined;
+}
+
+function pageFor(ticket) {
   const parts = currentParts();
   if (parts[0] === 'password') return renderSetPassword();
   if (parts[0] === 'sign-in') return renderLogin();
@@ -2245,6 +2286,15 @@ if (window.CRM_DEMO) {
   const banner = document.getElementById('demo-banner');
   if (banner) banner.hidden = false;
 }
-window.addEventListener('hashchange', route);
+window.addEventListener('hashchange', () => route({ keepPlace: true }));
+// Remembers the spot for the entry on screen (see spotForThisEntry). Passive, so it never holds up a scroll.
+window.addEventListener('scroll', () => {
+  if (spotId) scrollSpots.set(spotId, window.scrollY || 0);
+}, { passive: true });
+try {
+  if (typeof history !== 'undefined' && 'scrollRestoration' in history) history.scrollRestoration = 'manual';
+} catch {
+  // A browser that refuses keeps its own behavior.
+}
 route();
 startLive();

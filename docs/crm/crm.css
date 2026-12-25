@@ -21,7 +21,9 @@
 
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
-html { -webkit-text-size-adjust: 100%; }
+/* Phones: a quick second tap never zooms the page (pinch zoom still works), and a field or link that scrolls into
+   view stops below the sticky header (65 to 73px tall) instead of hiding under it. */
+html { -webkit-text-size-adjust: 100%; touch-action: manipulation; scroll-padding-top: 84px; }
 body {
   margin: 0;
   background: var(--black-950);
@@ -242,6 +244,13 @@ body {
   border-bottom: 1px solid rgba(212,165,55,0.18);
   box-shadow: 0 8px 24px -16px rgba(0,0,0,0.9);
 }
+/* Phones and tablets: the header blur and the fixed page glow made the phone redraw them on every frame of a scroll.
+   The bar turns solid in the same color (at 96% the gold links behind it still showed through), and iOS Safari
+   never kept the glow fixed anyway. */
+@media (hover: none) and (pointer: coarse) {
+  body { background-attachment: scroll; }
+  .top { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgb(14,14,16); }
+}
 .brand img { filter: drop-shadow(0 4px 10px rgba(212,165,55,0.35)); }
 /* .btn.btn-gold, not only .btn-gold: the .btn rule just below sets a dark background at the same weight and
    used to win, leaving every gold button (Sign in included) as near-black text on near-black. */
@@ -401,7 +410,8 @@ input:focus, select:focus, textarea:focus { border-color: var(--gold-500); outli
 .team-card { display: flex; flex-direction: column; gap: 12px; padding: 18px; }
 .team-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
 .team-card h2 { font-size: 1.15rem; }
-.team-card h2 a { text-decoration: none; }
+/* The business name is one 22px line. The padding gives a thumb a full 44px to hit without moving anything. */
+.team-card h2 a { text-decoration: none; padding-block: 11px; margin-block: -11px; }
 .team-card h2 a:hover { text-decoration: underline; }
 .status { flex: none; font-size: 0.75rem; font-weight: 600; padding: 4px 10px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.12); color: var(--silver-200); background: rgba(255,255,255,0.03); }
 .status.good { color: var(--ok); border-color: rgba(168,230,184,0.4); background: rgba(168,230,184,0.07); }
@@ -620,7 +630,8 @@ html[data-theme="client"] {
   --lift: 0 1px 2px rgba(0,0,0,0.10);
   --lift-gold: 0 0 0 1px color-mix(in srgb, var(--theme-accent) 40%, transparent);
 }
-html[data-theme="client"] .top { background: var(--theme-card); }
+/* Brand bars are solid colors, so a blur behind one is invisible and only costs every scroll frame. */
+html[data-theme="client"] .top { background: var(--theme-card); -webkit-backdrop-filter: none; backdrop-filter: none; }
 html[data-theme="client"] .ads-panel h2::before,
 html[data-theme="client"] .site-panel h2::before,
 html[data-theme="client"] .panel h2::before,

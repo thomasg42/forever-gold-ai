@@ -33,7 +33,9 @@
 
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
-html { -webkit-text-size-adjust: 100%; }
+/* Phones: a quick second tap never zooms the page (pinch zoom still works), and a field or link that scrolls into
+   view stops below the sticky header (65 to 73px tall) instead of hiding under it. */
+html { -webkit-text-size-adjust: 100%; touch-action: manipulation; scroll-padding-top: 84px; }
 body {
   margin: 0;
   background: var(--black-950);
@@ -254,6 +256,13 @@ body {
   border-bottom: 1px solid rgba(212,165,55,0.18);
   box-shadow: 0 8px 24px -16px rgba(0,0,0,0.9);
 }
+/* Phones and tablets: the header blur and the fixed page glow made the phone redraw them on every frame of a scroll.
+   The bar turns solid in the same color (at 96% the gold links behind it still showed through), and iOS Safari
+   never kept the glow fixed anyway. */
+@media (hover: none) and (pointer: coarse) {
+  body { background-attachment: scroll; }
+  .top { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgb(14,14,16); }
+}
 .brand img { filter: drop-shadow(0 4px 10px rgba(212,165,55,0.35)); }
 /* .btn.btn-gold, not only .btn-gold: the .btn rule just below sets a dark background at the same weight and
    used to win, leaving every gold button (Sign in included) as near-black text on near-black. */
@@ -413,7 +422,8 @@ input:focus, select:focus, textarea:focus { border-color: var(--gold-500); outli
 .team-card { display: flex; flex-direction: column; gap: 12px; padding: 18px; }
 .team-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
 .team-card h2 { font-size: 1.15rem; }
-.team-card h2 a { text-decoration: none; }
+/* The business name is one 22px line. The padding gives a thumb a full 44px to hit without moving anything. */
+.team-card h2 a { text-decoration: none; padding-block: 11px; margin-block: -11px; }
 .team-card h2 a:hover { text-decoration: underline; }
 .status { flex: none; font-size: 0.75rem; font-weight: 600; padding: 4px 10px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.12); color: var(--silver-200); background: rgba(255,255,255,0.03); }
 .status.good { color: var(--ok); border-color: rgba(168,230,184,0.4); background: rgba(168,230,184,0.07); }
@@ -632,7 +642,8 @@ html[data-theme="client"] {
   --lift: 0 1px 2px rgba(0,0,0,0.10);
   --lift-gold: 0 0 0 1px color-mix(in srgb, var(--theme-accent) 40%, transparent);
 }
-html[data-theme="client"] .top { background: var(--theme-card); }
+/* Brand bars are solid colors, so a blur behind one is invisible and only costs every scroll frame. */
+html[data-theme="client"] .top { background: var(--theme-card); -webkit-backdrop-filter: none; backdrop-filter: none; }
 html[data-theme="client"] .ads-panel h2::before,
 html[data-theme="client"] .site-panel h2::before,
 html[data-theme="client"] .panel h2::before,
@@ -2687,6 +2698,12 @@ function myRequests(list) {
     h('ul', { class: 'request-list' }, list.requests.map(threadCard)));
 }
 
+// The Messages tab says "· unread" while anything is unread. Set where it stands, so nothing redraws for it.
+function markMessagesTab(list, ownerHome) {
+  const navLink = document.querySelector('.section-nav a[href$="?section=messages"]');
+  if (navLink && list?.requests) navLink.textContent = (ownerHome ? 'Messages' : 'Messages & requests') + (list.requests.some(row => row.unread) ? ' · unread' : '');
+}
+
 function threadCard(item) {
   const team = getSession()?.isTeam;
   const note = h('p', { class: item.replySaved ? 'message good' : 'message', role: 'status' }, item.replySaved ? 'Reply saved in this conversation.' : '');
@@ -2733,8 +2750,7 @@ function threadCard(item) {
         const list = ownerHome ? state.inbox : state.requestCache[item.business];
         const saved = list?.requests?.find(row => row.id === item.id);
         if (saved) saved.unread = 0;
-        const navLink = document.querySelector('.section-nav a[href$="?section=messages"]');
-        if (navLink && list) navLink.textContent = (ownerHome ? 'Messages' : 'Messages & requests') + (list.requests.some(row => row.unread) ? ' · unread' : ''); }
+        markMessagesTab(list, ownerHome); }
       catch (error) { note.textContent = 'Read status did not save. Your conversation is still here.'; }
     }
   } }, h('summary', {}, 'Open conversation', unread), timeline,
@@ -3053,9 +3069,18 @@ async function loadBusinessData(slug, ticket) {
     go(`#/sign-in/${encodeURIComponent(slug)}`);
     return null;
   }
-  const requestJob = typeof api().requests === 'function' ? api().requests(session.token, slug).then(list => { if (ticket === state.ticket) state.requestCache[slug] = list; }).catch(() => null) : Promise.resolve();
+  // The messages check runs on every visit, but only the first visit waits for it (each wait was 0.4 to 1 second
+  // per tap). After that the page opens at once and the fresh answer updates the Messages tab where it stands.
+  // It is kept only while the same person is signed in.
+  const hadRequests = Boolean(state.requestCache[slug]);
+  const requestJob = typeof api().requests === 'function' ? api().requests(session.token, slug).then(list => {
+    if (getSession()?.token !== session.token) return;
+    state.requestCache[slug] = list;
+    const parts = currentParts();
+    if (hadRequests && parts[0] === 'b' && parts[1] === slug) markMessagesTab(list, false);
+  }).catch(() => null) : Promise.resolve();
   const siteJob = requestSite(slug, session.token, state.siteRange).catch(() => null);
-  await requestJob;
+  if (!hadRequests) await requestJob;
   await ensureBrand(slug);
   const siteReady = Promise.race([
     siteJob,
@@ -3683,7 +3708,26 @@ function startLive() {
 }
 
 // ---------- Routes ----------
-async function route() {
+// Back keeps your place. Each entry in this tab's history gets an id, and the page remembers how far down each
+// one was scrolled. A new page still opens at the top; Back and Forward return to where that page was left.
+const scrollSpots = new Map();
+let spotId = '';
+function spotForThisEntry() {
+  try {
+    let id = history.state?.crmSpot;
+    if (!id) {
+      id = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+      history.replaceState({ ...(history.state || {}), crmSpot: id }, '', location.hash);
+    }
+    spotId = id;
+    return scrollSpots.get(id) || 0;
+  } catch {
+    spotId = '';
+    return 0;
+  }
+}
+
+async function route(options) {
   if (location.hash === '#app') {
     // The skip link is not a page. Move focus and leave the screen as it is.
     if (typeof appEl().focus === 'function') appEl().focus();
@@ -3691,6 +3735,14 @@ async function route() {
   }
   state.ticket += 1;
   const ticket = state.ticket;
+  const spot = spotForThisEntry();
+  await pageFor(ticket);
+  // Only an address change restores a spot. Refresh and Try again still start at the top, as before.
+  if (options?.keepPlace && spot && ticket === state.ticket && typeof window.scrollTo === 'function') window.scrollTo(0, spot);
+  return undefined;
+}
+
+function pageFor(ticket) {
   const parts = currentParts();
   if (parts[0] === 'password') return renderSetPassword();
   if (parts[0] === 'sign-in') return renderLogin();
@@ -3707,7 +3759,16 @@ if (window.CRM_DEMO) {
   const banner = document.getElementById('demo-banner');
   if (banner) banner.hidden = false;
 }
-window.addEventListener('hashchange', route);
+window.addEventListener('hashchange', () => route({ keepPlace: true }));
+// Remembers the spot for the entry on screen (see spotForThisEntry). Passive, so it never holds up a scroll.
+window.addEventListener('scroll', () => {
+  if (spotId) scrollSpots.set(spotId, window.scrollY || 0);
+}, { passive: true });
+try {
+  if (typeof history !== 'undefined' && 'scrollRestoration' in history) history.scrollRestoration = 'manual';
+} catch {
+  // A browser that refuses keeps its own behavior.
+}
 route();
 startLive();
 
