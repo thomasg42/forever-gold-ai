@@ -1094,6 +1094,19 @@ function validateChanges(changes) {
       row({ Timestamp: '2026-11-06T15:20:00.000Z', 'Contact Name': 'Drew Sample', Phone: '4065550111', 'Surface Type': '2012 pickup, brake job', 'Lead ID': 'b1', Source: AD, Website: 'example.com', QA: 'no', 'CRM Updated At': '2026-11-06T15:20:00.000Z' }),
       row({ Timestamp: '2026-11-04T23:10:00.000Z', 'Contact Name': 'Quinn Example', Phone: '4065550112', 'Surface Type': 'Oil change and rotation', 'Lead ID': 'b2', Source: AD, Website: 'example.com', QA: 'no', 'Contact Status': 'Reached', 'Booking Status': 'Booked', 'Appointment Date': '2026-11-08', 'Appointment Time': '1:00 PM', 'CRM Updated At': '2026-11-05T16:00:00.000Z' }),
     ],
+    // Thomas 2026-12-25: Montana Movers and Birdie's have their own records tabs now, so the demo shows made-up
+    // inquiries for both, shaped like what their live workflows write (Source "website" or "fleet portal", no ad IDs).
+    'montana-movers': [HEADERS,
+      row({ Timestamp: minutesAgo(12), 'Contact Name': 'Jamie Sample', Phone: '4065550121', 'Surface Type': 'Home move, from Bozeman to Belgrade', 'Preferred Day': '2026-11-21', Transcript: 'Three bedroom house and one piano. Would like help packing the kitchen.', 'Lead ID': 'm1', Source: 'website', Website: 'example.com', Email: 'jamie@example.com', QA: 'no', 'CRM Updated At': minutesAgo(12) }),
+      row({ Timestamp: '2026-11-05T18:30:00.000Z', 'Contact Name': 'Robin Example', Phone: '4065550122', 'Surface Type': 'Apartment move, from downtown Bozeman to Four Corners', 'Preferred Day': '2026-11-15', 'Appointment Date': '2026-11-15', 'Appointment Time': '8:00 AM', 'Lead ID': 'm2', Source: 'website', Website: 'example.com', Email: 'robin@example.com', QA: 'no', 'Contact Status': 'Reached', 'Booking Status': 'Booked', 'Job Status': 'Pending', 'Potential Money': '1100', 'CRM Updated At': '2026-11-05T21:00:00.000Z' }),
+      row({ Timestamp: '2026-10-27T16:00:00.000Z', 'Contact Name': 'Sam Placeholder', Phone: '4065550123', 'Surface Type': 'Long-distance move, from Bozeman to Spokane', 'Appointment Date': '2026-11-02', 'Appointment Time': '7:00 AM', 'Lead ID': 'm3', Source: 'website', Website: 'example.com', Email: 'sam@example.com', QA: 'no', 'Contact Status': 'Qualified', 'Booking Status': 'Booked', 'Job Status': 'Completed', 'Payment Status': 'Paid in full', 'Potential Money': '2600', 'Collected Revenue': '2600', 'Direct Job Costs': '950', 'CRM Updated At': '2026-11-03T18:00:00.000Z' }),
+      row({ Timestamp: '2026-10-20T20:15:00.000Z', 'Contact Name': 'Alex Fiction', Phone: '4065550124', 'Surface Type': 'Office move, from Bozeman to Livingston', 'Lead ID': 'm4', Source: 'website', Website: 'example.com', QA: 'no', 'Contact Status': 'Attempted', 'Outcome Notes': 'Left a voicemail. Try again Monday.', 'CRM Updated At': '2026-10-21T16:00:00.000Z' }),
+    ],
+    'birdies-fleet-service': [HEADERS,
+      row({ Timestamp: '2026-11-07T15:45:00.000Z', 'Contact Name': 'Pat Sample', Phone: '4065550131', 'Surface Type': 'Fleet emergency: no-start on unit 12', 'Preferred Day': '2026-11-07', 'Appointment Date': '2026-11-07', 'Appointment Time': '11:00 AM', 'Lead ID': 'f1', Source: 'fleet portal', Website: 'example.com', QA: 'no', 'Contact Status': 'Reached', 'Booking Status': 'Booked', 'Job Status': 'In progress', 'CRM Updated At': '2026-11-07T16:30:00.000Z' }),
+      row({ Timestamp: '2026-11-04T19:20:00.000Z', 'Contact Name': 'Lee Example', Phone: '4065550132', 'Surface Type': 'Brake service, 2019 pickup', 'Preferred Day': '2026-11-10', 'Lead ID': 'f2', Source: 'website', Website: 'example.com', QA: 'no', 'CRM Updated At': '2026-11-04T19:20:00.000Z' }),
+      row({ Timestamp: '2026-10-25T14:10:00.000Z', 'Contact Name': 'Cameron Madeup', Phone: '4065550133', 'Surface Type': 'Oil change and inspection, 3 vans', 'Appointment Date': '2026-10-29', 'Appointment Time': '9:00 AM', 'Lead ID': 'f3', Source: 'fleet portal', Website: 'example.com', QA: 'no', 'Contact Status': 'Qualified', 'Booking Status': 'Booked', 'Job Status': 'Completed', 'Payment Status': 'Paid in full', 'Collected Revenue': '640', 'Direct Job Costs': '210', 'CRM Updated At': '2026-10-30T17:00:00.000Z' }),
+    ],
   };
   const NAMES = {
     'kraken-concrete-coatings': 'Kraken Concrete Coatings',
@@ -1105,9 +1118,9 @@ function validateChanges(changes) {
   // Made-up setup flags for the owner view. Live flags come from the Worker and mean configured, not proven.
   const SETUP = {
     'kraken-concrete-coatings': { records: true, pinSet: true, adAccount: true, adTokenSet: true, website: true, websiteSeen: true, joinedFrom: 'hand' },
-    'montana-movers': { records: false, pinSet: true, adAccount: false, adTokenSet: false, website: true, websiteSeen: true, joinedFrom: 'hand' },
+    'montana-movers': { records: true, pinSet: true, adAccount: false, adTokenSet: false, website: true, websiteSeen: true, joinedFrom: 'hand' },
     'bridger-bayworks': { records: true, pinSet: true, adAccount: true, adTokenSet: true, website: true, websiteSeen: true, joinedFrom: 'hand' },
-    'birdies-fleet-service': { records: false, pinSet: true, adAccount: false, adTokenSet: false, website: true, websiteSeen: true, joinedFrom: 'hand' },
+    'birdies-fleet-service': { records: true, pinSet: true, adAccount: false, adTokenSet: false, website: true, websiteSeen: true, joinedFrom: 'hand' },
     'bridger-reserve': { records: false, pinSet: false, adAccount: false, adTokenSet: false, website: true, websiteSeen: false, joinedFrom: 'command-center' },
   };
   const LABELS = {
@@ -1406,7 +1419,8 @@ function validateChanges(changes) {
     },
     ads: async (slug, range) => {
       await later();
-      if (!SHEETS[slug]) return { connected: false };
+      // Records alone are not an ad account: Montana Movers and Birdie's have records and no ads, like the live CRM.
+      if (!SHEETS[slug] || !SETUP[slug]?.adAccount) return { connected: false };
       const { leads } = buildLeads(SHEETS[slug]);
       const real = leads.filter((lead) => !lead.isTest);
       const fromAds = real.filter((lead) => lead.sourceKind === 'ad');
