@@ -729,3 +729,10 @@ html[data-theme="client"] .page .note, html[data-theme="client"] .tap-where { op
 @media (max-width: 600px) { .account-tools { justify-content: flex-start; } }
 
 @media (min-width: 960px) { .ad-facts { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+
+/* 2026-12-24: percentages lead and the raw count sits under them (tap rows, money chain). */
+.tap-count { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; line-height: 1.15; text-align: right; }
+.tap-share { font-size: inherit; }
+.tap-hits { font-size: 0.75rem; font-weight: 400; color: var(--silver-400); white-space: nowrap; }
+.chain-sub { font-size: 0.78rem; line-height: 1.35; color: var(--silver-400); overflow-wrap: break-word; }
+.team-card .site-line + .site-line { margin-top: 2px; }
